@@ -158,7 +158,9 @@ if [ "${SKIP_NGINX:-0}" != "1" ]; then
     deploy/nginx.conf.template > /etc/nginx/sites-available/clinika
   ln -sf /etc/nginx/sites-available/clinika /etc/nginx/sites-enabled/clinika
   rm -f /etc/nginx/sites-enabled/default
-  nginx -t && systemctl reload nginx
+  nginx -t
+  systemctl enable nginx
+  systemctl reload-or-restart nginx   # also starts an nginx that was installed but stopped
   if command -v ufw >/dev/null 2>&1 && ufw status | grep -q active; then ufw allow 'Nginx Full' >/dev/null; fi
   if [ -n "$DOMAIN" ] && [ -n "$EMAIL" ]; then
     HTTPS_OK=0

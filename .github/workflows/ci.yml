@@ -126,7 +126,7 @@ jobs:
           curl -fsS -H 'Content-Type: application/json' -d "{\"login\":\"admin01\",\"password\":\"$password\"}" http://127.0.0.1/api/v1/auth/login | jq -e '.data.user.mustChangePassword'
       - name: Container logs
         if: failure()
-        run: docker compose logs --tail 80
+        run: for c in $(docker ps -aq); do docker logs --tail 80 "$c"; done
 
   frontend:
     runs-on: ubuntu-latest
