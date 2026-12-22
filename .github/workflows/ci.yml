@@ -89,6 +89,8 @@ jobs:
           PGPASSWORD=$DATABASE_PASSWORD psql -h localhost -U "$DATABASE_USER" -d "$DATABASE_NAME" -v ON_ERROR_STOP=1 -f ../docker/postgres/init.sql
           npm run migration:run:prod
           npm run seed:prod
+      - name: PDF tools (pdfinfo, pdftotext) for the contract PDF test
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
       - name: Smoke tests
         run: |
           node dist/main.js > /tmp/api.log 2>&1 &
