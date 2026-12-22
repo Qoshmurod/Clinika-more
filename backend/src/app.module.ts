@@ -3,6 +3,9 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { DataSource } from 'typeorm';
+import { installBranchScope } from './common/branch-scope/branch-scope.driver';
+import { BranchScopeGuard } from './common/branch-scope/branch-scope.guard';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { AccessGuard } from './common/guards/access.guard';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
@@ -16,6 +19,7 @@ import { envValidationSchema } from './config/env.validation';
 import { buildTypeOrmOptions } from './database/typeorm.options';
 import { AuditModule } from './modules/audit/audit.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { BranchesModule } from './modules/branches/branches.module';
 import { DayCloseModule } from './modules/day-close/day-close.module';
 import { DepartmentsModule } from './modules/departments/departments.module';
 import { DoctorsModule } from './modules/doctors/doctors.module';
@@ -66,6 +70,7 @@ import { WebsiteModule } from './modules/website/website.module';
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => buildTypeOrmOptions(config.getOrThrow<AppConfig>('app')),
+      dataSourceFactory: async (options) => installBranchScope(new DataSource(options!)).initialize(),
     }),
     ThrottlerModule.forRootAsync({
       inject: [ConfigService],
@@ -74,6 +79,7 @@ import { WebsiteModule } from './modules/website/website.module';
         return [{ name: 'default', ttl: ttlSeconds * 1000, limit }];
       },
     }),
+    BranchesModule,
     SecurityModule,
     StorageModule,
     NotificationsModule,
@@ -121,6 +127,7 @@ import { WebsiteModule } from './modules/website/website.module';
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: AccessGuard },
     { provide: APP_GUARD, useClass: PasswordChangeGuard },
+    { provide: APP_GUARD, useClass: BranchScopeGuard },
     { provide: APP_INTERCEPTOR, useClass: ResponseEnvelopeInterceptor },
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
   ],

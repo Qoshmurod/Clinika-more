@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Patch } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { HeadOfficeOnly } from '../../common/branch-scope/branch.decorators';
 import { AuditAction, Role } from '../../common/constants/enums';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
@@ -26,8 +27,8 @@ export class SettingsController {
   @ApiBearerAuth()
   @ApiOperation({ summary: 'All settings (super admin) or the subset the staff pages show' })
   async getAll(@CurrentUser() user: AuthUser) {
-    const all = await this.settings.getAll();
-    return user.isSuperAdmin ? all : staffSettings(all);
+    // The super admin edits what they get here, so without the branch's own name and address
+    return user.isSuperAdmin ? this.settings.getNetwork() : staffSettings(await this.settings.getAll());
   }
 
   @Public()
@@ -37,6 +38,7 @@ export class SettingsController {
     return this.settings.getPublic();
   }
 
+  @HeadOfficeOnly()
   @Patch('receipt-validity')
   @ApiBearerAuth()
   @Permissions('PAYMENT_VALIDITY_SET')
@@ -59,6 +61,7 @@ export class SettingsController {
     return { receiptValidityDays: after.receiptValidityDays };
   }
 
+  @HeadOfficeOnly()
   @Patch()
   @ApiBearerAuth()
   @Roles(Role.SUPER_ADMIN)

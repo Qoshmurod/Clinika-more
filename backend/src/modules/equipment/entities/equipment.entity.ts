@@ -1,4 +1,5 @@
 import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
+import { BranchColumn } from '../../../common/branch-scope/branch-column';
 import { Department } from '../../departments/entities/department.entity';
 import { User } from '../../users/entities/user.entity';
 
@@ -15,6 +16,9 @@ export type EquipmentStatus = (typeof EQUIPMENT_STATUSES)[number];
 export class Equipment {
   @PrimaryGeneratedColumn('uuid')
   id: string;
+
+  @BranchColumn()
+  branchId: string;
 
   @Column({ length: 200 })
   name: string;

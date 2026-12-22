@@ -3,6 +3,7 @@ import * as bcrypt from 'bcryptjs';
 import { DataSource, EntityManager } from 'typeorm';
 import { Gender, Role, UserStatus } from '../../common/constants/enums';
 import { PRESET_ROLES } from '../../common/permissions/permissions.catalog';
+import { Branch } from '../../modules/branches/entities/branch.entity';
 import { Department } from '../../modules/departments/entities/department.entity';
 import { DoctorService } from '../../modules/doctors/entities/doctor-service.entity';
 import { Doctor } from '../../modules/doctors/entities/doctor.entity';
@@ -89,6 +90,8 @@ const upsertUser = async (manager: EntityManager, u: SeedUser, options: SeedOpti
       login: u.login,
       passwordHash: await bcrypt.hash(u.password, options.bcryptRounds),
       role: u.role,
+      // Everybody but the super admin works in the main branch
+      branchId: u.role === Role.SUPER_ADMIN ? null : (await manager.getRepository(Branch).findOneByOrFail({ isMain: true })).id,
       roleId: u.roleName ? (roles?.get(u.roleName)?.id ?? null) : null,
       status: UserStatus.ACTIVE,
       firstName: u.firstName,

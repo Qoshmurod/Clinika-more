@@ -18,6 +18,7 @@ import {
 } from '@nestjs/common';
 import { FileFieldsInterceptor, FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiConsumes, ApiOperation, ApiProduces, ApiTags } from '@nestjs/swagger';
+import { HeadOfficeOnly } from '../../common/branch-scope/branch.decorators';
 import { Response } from 'express';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Permissions } from '../../common/decorators/permissions.decorator';
@@ -42,6 +43,7 @@ import { SiteContentService } from './site-content.service';
 @ApiTags('Website (staff)')
 @ApiBearerAuth()
 @Permissions('WEBSITE_MANAGE')
+@HeadOfficeOnly()
 @Controller('website-admin')
 export class ArticlesController {
   constructor(

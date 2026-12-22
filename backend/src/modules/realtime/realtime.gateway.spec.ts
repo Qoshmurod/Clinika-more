@@ -17,19 +17,25 @@ const fakeServer = (rooms: string[]) => {
 const build = (user: object | null, grants: PermissionCode[], rooms: string[]) => {
   const manager = { getRepository: () => ({ find: async () => grants.map((permission) => ({ permission, canGrant: false })) }), query: async () => [] };
   const users = { findOne: async () => user, manager };
-  const gateway = new RealtimeGateway({} as never, users as never);
+  const gateway = new RealtimeGateway({} as never, users as never, { all: async () => [{ id: 'b1' }, { id: 'b2' }] } as never);
   const { socket, server } = fakeServer(rooms);
   gateway.server = server as never;
   return { gateway, socket };
 };
-const staff = { id: 'u1', role: Role.STAFF, status: UserStatus.ACTIVE, roleId: null, customRole: null, doctor: null };
+const staff = { id: 'u1', role: Role.STAFF, branchId: 'b1', status: UserStatus.ACTIVE, roleId: null, customRole: null, doctor: null };
 
 describe('RealtimeGateway.syncUser', () => {
   it('leaves the rooms of revoked permissions and joins those of new ones', async () => {
-    const { gateway, socket } = build(staff, ['APPOINTMENTS_VIEW'], ['board', 'user:u1', 'perm:PAYMENTS_VIEW']);
+    const { gateway, socket } = build(staff, ['APPOINTMENTS_VIEW'], ['board', 'user:u1', 'perm:PAYMENTS_VIEW:b1']);
     await gateway.syncUser('u1');
-    expect([...socket.rooms].sort()).toEqual(['board', 'perm:APPOINTMENTS_VIEW', 'user:u1']);
+    expect([...socket.rooms].sort()).toEqual(['board', 'perm:APPOINTMENTS_VIEW:b1', 'user:u1']);
     expect(socket.connected).toBe(true);
+  });
+
+  it('an account moved to another branch stops hearing the old one', async () => {
+    const { gateway, socket } = build({ ...staff, branchId: 'b2' }, ['PAYMENTS_VIEW'], ['user:u1', 'perm:PAYMENTS_VIEW:b1']);
+    await gateway.syncUser('u1');
+    expect([...socket.rooms].sort()).toEqual(['perm:PAYMENTS_VIEW:b2', 'user:u1']);
   });
 
   it('an account that is no longer a doctor leaves its doctor room', async () => {
@@ -39,7 +45,7 @@ describe('RealtimeGateway.syncUser', () => {
   });
 
   it.each([UserStatus.INACTIVE, UserStatus.BLOCKED])('disconnects an %s account', async (status) => {
-    const { gateway, socket } = build({ ...staff, status }, ['PAYMENTS_VIEW'], ['board', 'user:u1', 'perm:PAYMENTS_VIEW']);
+    const { gateway, socket } = build({ ...staff, status }, ['PAYMENTS_VIEW'], ['board', 'user:u1', 'perm:PAYMENTS_VIEW:b1']);
     await gateway.syncUser('u1');
     expect(socket.connected).toBe(false);
   });

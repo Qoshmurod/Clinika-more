@@ -1,4 +1,5 @@
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
+import { ERROR_CODES } from '../../../common/constants/app.constants';
 import { Role } from '../../../common/constants/enums';
 import { hasAnyPermission } from '../../../common/permissions/effective-permissions';
 import { AuthUser } from '../../../common/types/auth.types';
@@ -47,9 +48,52 @@ export const assertCanManageUser = (actor: AuthUser, target: StaffTarget | null,
   }
 };
 
-/** Super admin accounts are invisible to everyone else: lists skip them, lookups answer 404 (not 403 — no existence leak). */
-export const hiddenFrom = (viewer: Pick<AuthUser, 'isSuperAdmin'>, user: { role: Role }): boolean =>
-  user.role === Role.SUPER_ADMIN && !viewer.isSuperAdmin;
+/**
+ * Super admin accounts are invisible to everyone else, and head office accounts to branch employees: lists skip them,
+ * lookups answer 404 (not 403 — no existence leak).
+ */
+export const hiddenFrom = (viewer: Pick<AuthUser, 'isSuperAdmin' | 'branchId'>, user: { role: Role; branchId: string | null }): boolean =>
+  (user.role === Role.SUPER_ADMIN && !viewer.isSuperAdmin) || (!!viewer.branchId && !user.branchId);
+
+export interface StaffBranchChange {
+  /** Account type after the change. */
+  role: Role;
+  /** Branch sent by the client: undefined — not sent, null — head office. */
+  requested: string | null | undefined;
+  /** Current branch; undefined when creating. */
+  current: string | null | undefined;
+  /** Used for a new account when the client sent none: the branch the head office works in now. */
+  fallback: string | null;
+  hasDoctorProfile?: boolean;
+}
+
+/**
+ * The branch an account ends up in (null — head office). A branch employee can only staff their own branch. Head office
+ * accounts see every branch, so only a super admin opens one, and only for STAFF. A doctor's queue, visits and contracts
+ * stay in the branch, so an account with a doctor profile never moves: the new branch opens a new account.
+ */
+export const resolveStaffBranch = (actor: Pick<AuthUser, 'isSuperAdmin' | 'branchId'>, c: StaffBranchChange): string | null => {
+  if (c.role === Role.SUPER_ADMIN) return null;
+  let branchId: string | null;
+  if (actor.branchId) {
+    if (c.requested !== undefined && c.requested !== actor.branchId) {
+      throw new ForbiddenException({ code: ERROR_CODES.BRANCH_FORBIDDEN, message: 'You can manage employees of your own branch only' });
+    }
+    branchId = actor.branchId;
+  } else if (c.requested !== undefined) branchId = c.requested;
+  else branchId = c.current ?? (c.current === undefined || c.role !== Role.STAFF ? c.fallback : null);
+
+  if (!branchId && c.role !== Role.STAFF) throw new BadRequestException({ code: ERROR_CODES.BRANCH_REQUIRED, message: 'Choose the branch of the employee' });
+  if (!branchId && c.current !== null) {
+    // Never silently: a missing branch must not turn into access to all of them
+    if (c.requested === undefined) throw new BadRequestException({ code: ERROR_CODES.BRANCH_REQUIRED, message: 'Choose the branch of the employee' });
+    if (!actor.isSuperAdmin) throw new ForbiddenException('Only a super admin can open a head office account');
+  }
+  if (c.hasDoctorProfile && c.current !== undefined && branchId !== c.current) {
+    throw new ConflictException({ code: 'DOCTOR_BRANCH_FIXED', message: 'A doctor cannot move to another branch: create a new account there' });
+  }
+  return branchId;
+};
 
 /**
  * M6: a super admin account's last login time is a super admin's business (like its audit / login-history rows,

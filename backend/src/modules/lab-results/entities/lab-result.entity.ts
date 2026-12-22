@@ -1,4 +1,5 @@
 import { Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import { BranchColumn } from '../../../common/branch-scope/branch-column';
 import { Patient } from '../../patients/entities/patient.entity';
 import { QueueTicket } from '../../queues/entities/queue-ticket.entity';
 import { User } from '../../users/entities/user.entity';
@@ -10,6 +11,9 @@ import { User } from '../../users/entities/user.entity';
 export class LabResult {
   @PrimaryGeneratedColumn('uuid')
   id: string;
+
+  @BranchColumn()
+  branchId: string;
 
   @Column('uuid')
   patientId: string;

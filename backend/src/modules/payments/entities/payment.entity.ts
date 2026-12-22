@@ -11,6 +11,7 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import { BranchColumn } from '../../../common/branch-scope/branch-column';
 import { PaymentMethod, PaymentStatus } from '../../../common/constants/enums';
 import { numericTransformer } from '../../../common/transformers/numeric.transformer';
 import { Patient } from '../../patients/entities/patient.entity';
@@ -33,6 +34,9 @@ const money = { type: 'numeric' as const, precision: 14, scale: 2, transformer: 
 export class Payment {
   @PrimaryGeneratedColumn('uuid')
   id: string;
+
+  @BranchColumn()
+  branchId: string;
 
   @Index('uq_payments_receipt_number', { unique: true })
   @Column({ length: 30 })

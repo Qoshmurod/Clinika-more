@@ -1,6 +1,18 @@
+import { Branch } from '../branches/entities/branch.entity';
 import { PublicSettings, SystemSettings } from './settings.types';
 
 export type StaffSettings = PublicSettings & Pick<SystemSettings, 'contactPanel' | 'workingHours' | 'receiptValidityDays'>;
+
+/** The main branch keeps the clinic's own name; empty branch fields fall back to the clinic's. */
+export const withBranch = (s: SystemSettings, branch: Pick<Branch, 'name' | 'address' | 'phone' | 'isMain'> | null): SystemSettings =>
+  branch
+    ? {
+        ...s,
+        hospitalName: branch.isMain ? s.hospitalName : `${s.hospitalName} — ${branch.name}`,
+        address: branch.address || s.address,
+        phone: branch.phone || s.phone,
+      }
+    : s;
 
 /** Subset shown on the login page, kiosk and queue screen. */
 export const publicSettings = (s: SystemSettings): PublicSettings => ({

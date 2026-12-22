@@ -33,6 +33,14 @@ const STATUS_TO_CODE: Record<number, ErrorCode> = {
   [HttpStatus.TOO_MANY_REQUESTS]: ERROR_CODES.TOO_MANY_REQUESTS,
 };
 
+/** Raised by the branch triggers and row-level security (migration Branches). */
+const BRANCH_ERRORS: Record<string, { status: number; code: ErrorCode; message: string }> = {
+  BR001: { status: HttpStatus.BAD_REQUEST, code: ERROR_CODES.BRANCH_REQUIRED, message: 'Choose a branch first' },
+  BR002: { status: HttpStatus.CONFLICT, code: ERROR_CODES.BRANCH_MISMATCH, message: 'The records belong to different branches' },
+  BR003: { status: HttpStatus.CONFLICT, code: ERROR_CODES.BRANCH_MISMATCH, message: 'The record cannot move to another branch' },
+  '42501': { status: HttpStatus.FORBIDDEN, code: ERROR_CODES.BRANCH_FORBIDDEN, message: 'You have no access to this branch' },
+};
+
 interface PgDriverError {
   code?: string;
   detail?: string;
@@ -108,6 +116,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
           details: driver.constraint ? { constraint: driver.constraint } : undefined,
         };
       }
+      const branch = driver.code ? BRANCH_ERRORS[driver.code] : undefined;
+      if (branch) return branch;
       if (driver.code === PG_FOREIGN_KEY_VIOLATION) {
         return { status: HttpStatus.CONFLICT, code: ERROR_CODES.CONFLICT, message: 'Related record constraint violated' };
       }

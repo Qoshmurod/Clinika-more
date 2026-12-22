@@ -1,4 +1,5 @@
 import { Column, Entity, Index, JoinColumn, ManyToOne, OneToMany, PrimaryGeneratedColumn } from 'typeorm';
+import { BranchColumn } from '../../../common/branch-scope/branch-column';
 import { PaymentMethod } from '../../../common/constants/enums';
 import { numericTransformer } from '../../../common/transformers/numeric.transformer';
 import { User } from '../../users/entities/user.entity';
@@ -6,10 +7,13 @@ import { DayClosureItem } from './day-closure-item.entity';
 
 /** A closed clinic-local day (spec §4.1): the cashier's confirmed lines and their totals. One row per date. */
 @Entity('day_closures')
-@Index('uq_day_closures_date', ['date'], { unique: true })
+@Index('uq_day_closures_date', ['branchId', 'date'], { unique: true })
 export class DayClosure {
   @PrimaryGeneratedColumn('uuid')
   id: string;
+
+  @BranchColumn()
+  branchId: string;
 
   @Column({ type: 'date' })
   date: string;

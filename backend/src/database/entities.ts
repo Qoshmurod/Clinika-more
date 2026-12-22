@@ -57,8 +57,13 @@ import { RequirementSet, RequirementSetItem, RequirementSetService } from '../mo
 import { TestProtocol, TestProtocolService, TestProtocolValue } from '../modules/test-protocols/entities/test-protocol.entity';
 import { TelegramChat } from '../modules/telegram-bot/entities/telegram-chat.entity';
 import { Article } from '../modules/website/entities/article.entity';
+import { Branch } from '../modules/branches/entities/branch.entity';
+import { GeoRegion, GeoUnit } from '../modules/geo/entities/geo.entities';
 
 export const ENTITIES = [
+  Branch,
+  GeoRegion,
+  GeoUnit,
   User,
   CustomRole,
   RolePermission,

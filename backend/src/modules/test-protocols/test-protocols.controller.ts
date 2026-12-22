@@ -4,6 +4,7 @@ import { Throttle } from '@nestjs/throttler';
 import { Response } from 'express';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Permissions } from '../../common/decorators/permissions.decorator';
+import { HeadOfficeOnly, SystemScope } from '../../common/branch-scope/branch.decorators';
 import { Public } from '../../common/decorators/public.decorator';
 import { ReqMeta } from '../../common/decorators/request-meta.decorator';
 import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
@@ -37,12 +38,14 @@ export class RequirementSetsController {
     return this.sets.findAll(query);
   }
 
+  @HeadOfficeOnly()
   @Post()
   @Permissions('LAB_TESTS_MANAGE')
   create(@Body() dto: SaveRequirementSetDto, @CurrentUser() user: AuthUser, @ReqMeta() meta: RequestMeta) {
     return this.sets.save(null, dto, user, meta);
   }
 
+  @HeadOfficeOnly()
   @Put(':id')
   @Permissions('LAB_TESTS_MANAGE')
   @ApiOperation({ summary: 'Replace the set. Protocols already started keep their own copy of the limits' })
@@ -71,6 +74,7 @@ export class TestProtocolsController {
   }
 
   @Public()
+  @SystemScope()
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @Get('verify/:code')
   @ApiOperation({ summary: 'QR check (public): number, date, organization, sample name, approver. No values' })

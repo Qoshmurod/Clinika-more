@@ -8,6 +8,7 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import { BranchColumn } from '../../../common/branch-scope/branch-column';
 import { User } from '../../users/entities/user.entity';
 import { DoctorService } from './doctor-service.entity';
 import type { MedicalService } from '../../services/entities/service.entity';
@@ -23,6 +24,9 @@ export type WorkSchedule = Partial<Record<WeekdayKey, WorkingInterval | null>>;
 export class Doctor {
   @PrimaryGeneratedColumn('uuid')
   id: string;
+
+  @BranchColumn()
+  branchId: string;
 
   @Column({ type: 'uuid', unique: true })
   userId: string;

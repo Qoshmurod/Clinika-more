@@ -10,7 +10,7 @@ const user = (role: Role, permissions: PermissionCode[] = [], doctorId: string |
   role,
   firstName: 'A',
   lastName: 'B',
-  mustChangePassword: false,
+  mustChangePassword: false, branchId: null,
   doctorId,
   isSuperAdmin: role === Role.SUPER_ADMIN,
   permissions,

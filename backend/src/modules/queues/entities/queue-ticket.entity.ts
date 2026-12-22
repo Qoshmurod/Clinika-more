@@ -9,6 +9,7 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import { BranchColumn } from '../../../common/branch-scope/branch-column';
 import { QueueStatus } from '../../../common/constants/enums';
 import { Department } from '../../departments/entities/department.entity';
 import { Doctor } from '../../doctors/entities/doctor.entity';
@@ -18,7 +19,7 @@ import { Payment } from '../../payments/entities/payment.entity';
 import { QueueTicketService } from './queue-ticket-service.entity';
 
 @Entity('queue_tickets')
-@Index('uq_queue_tickets_date_number', ['queueDate', 'ticketNumber'], { unique: true })
+@Index('uq_queue_tickets_date_number', ['branchId', 'queueDate', 'ticketNumber'], { unique: true })
 @Index('idx_queue_tickets_doctor_date_status', ['doctorId', 'queueDate', 'status'])
 @Index('idx_queue_tickets_date_status', ['queueDate', 'status'])
 @Index('idx_queue_tickets_patient', ['patientId'])
@@ -27,6 +28,9 @@ import { QueueTicketService } from './queue-ticket-service.entity';
 export class QueueTicket {
   @PrimaryGeneratedColumn('uuid')
   id: string;
+
+  @BranchColumn()
+  branchId: string;
 
   @Column({ length: 12 })
   ticketNumber: string;

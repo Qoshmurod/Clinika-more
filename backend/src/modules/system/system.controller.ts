@@ -1,5 +1,6 @@
 import { ConflictException, Controller, Get, HttpCode, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { HeadOfficeOnly } from '../../common/branch-scope/branch.decorators';
 import { DataSource } from 'typeorm';
 import { AuditAction } from '../../common/constants/enums';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -13,6 +14,7 @@ import { UpdateState, UpdateStateService } from './update-state.service';
 @ApiTags('System')
 @ApiBearerAuth()
 @Permissions('SYSTEM_UPDATE')
+@HeadOfficeOnly()
 @Controller('system')
 export class SystemController {
   constructor(

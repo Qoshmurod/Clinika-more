@@ -22,6 +22,8 @@ export interface AuthUser {
   lastName: string;
   mustChangePassword: boolean;
   doctorId: string | null;
+  /** null — head office: may work in any branch. Everybody else is locked to this one. */
+  branchId: string | null;
   /** role === SUPER_ADMIN */
   isSuperAdmin: boolean;
   /** Effective permissions (spec §3.3): super admin → all; KIOSK → none; otherwise role ∪ direct grants. */

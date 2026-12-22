@@ -1,5 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { AnyBranch } from '../../common/branch-scope/branch.decorators';
 import { Role } from '../../common/constants/enums';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Permissions } from '../../common/decorators/permissions.decorator';
@@ -14,6 +15,7 @@ import { UsersService } from './users.service';
 @ApiTags('Users (staff)')
 @ApiBearerAuth()
 @Permissions('STAFF_VIEW')
+@AnyBranch()
 @Controller('users')
 export class UsersController {
   constructor(

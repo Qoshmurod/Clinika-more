@@ -1,5 +1,6 @@
 import { Controller, ForbiddenException, Get, Param, ParseEnumPipe, Query, StreamableFile } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { HeadOfficeOnly } from '../../common/branch-scope/branch.decorators';
 import { ReportPeriod, ReportType } from '../../common/constants/enums';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Permissions } from '../../common/decorators/permissions.decorator';
@@ -76,6 +77,13 @@ export class ReportsController {
   @Get('departments')
   departments(@Query() query: StatsQueryDto, @CurrentUser() user: AuthUser) {
     return this.reports.departmentStats(query, paymentScopeOf(user));
+  }
+
+  @HeadOfficeOnly()
+  @Get('branches')
+  @ApiOperation({ summary: 'Branches side by side for a period (head office only)' })
+  branches(@Query() query: StatsQueryDto, @CurrentUser() user: AuthUser) {
+    return this.reports.branchStats(query, paymentScopeOf(user));
   }
 
   @Get('month-compare')

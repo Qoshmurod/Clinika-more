@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { BranchRequired } from '../../common/branch-scope/branch.decorators';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Permissions } from '../../common/decorators/permissions.decorator';
 import { ReqMeta } from '../../common/decorators/request-meta.decorator';
@@ -10,6 +11,7 @@ import { ReagentsService } from './reagents.service';
 @ApiTags('Reagents')
 @ApiBearerAuth()
 @Permissions('REAGENTS_VIEW', 'REAGENTS_STOCK', 'REAGENTS_MANAGE')
+@BranchRequired()
 @Controller('reagents')
 export class ReagentsController {
   constructor(private readonly reagents: ReagentsService) {}

@@ -1,9 +1,11 @@
 import { BadRequestException, Injectable, OnModuleInit } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
+import { currentBranchId } from '../../common/branch-scope/branch-scope';
+import { BranchDirectory } from '../branches/branch-directory.service';
 import { UpdateSettingsDto, VALID_TZ } from './dto/update-settings.dto';
 import { SettingValue, SystemSetting } from './entities/system-setting.entity';
-import { publicSettings } from './settings-view';
+import { publicSettings, withBranch } from './settings-view';
 import { DEFAULT_SETTINGS, PublicSettings, SETTING_KEYS, SystemSettings } from './settings.types';
 
 /** Key/value settings persisted in `system_settings`, cached in memory (single source of truth = DB). */
@@ -11,7 +13,10 @@ import { DEFAULT_SETTINGS, PublicSettings, SETTING_KEYS, SystemSettings } from '
 export class SettingsService implements OnModuleInit {
   private cache: SystemSettings | null = null;
 
-  constructor(@InjectRepository(SystemSetting) private readonly repo: Repository<SystemSetting>) {}
+  constructor(
+    @InjectRepository(SystemSetting) private readonly repo: Repository<SystemSetting>,
+    private readonly branches: BranchDirectory,
+  ) {}
 
   async onModuleInit(): Promise<void> {
     await this.load();
@@ -28,8 +33,15 @@ export class SettingsService implements OnModuleInit {
     return merged;
   }
 
-  async getAll(): Promise<SystemSettings> {
+  /** Settings of the whole network, as the settings page edits them. */
+  async getNetwork(): Promise<SystemSettings> {
     return this.cache ?? this.load();
+  }
+
+  /** The settings as the current branch prints them: its own name, address and phone on receipts, results and reports. */
+  async getAll(): Promise<SystemSettings> {
+    const network = await this.getNetwork();
+    return withBranch(network, await this.branches.byId(currentBranchId()));
   }
 
   async getPublic(): Promise<PublicSettings> {
@@ -48,7 +60,7 @@ export class SettingsService implements OnModuleInit {
     if (dto.timezone && !VALID_TZ.isValidTimezone(dto.timezone)) {
       throw new BadRequestException(`Unknown timezone ${dto.timezone}`);
     }
-    const before = { ...(await this.getAll()) };
+    const before = { ...(await this.getNetwork()) };
     const entries = Object.entries(dto).filter(([key, value]) => (SETTING_KEYS as string[]).includes(key) && value !== undefined);
     await this.repo.manager.transaction(async (manager: EntityManager) => {
       for (const [key, value] of entries) {

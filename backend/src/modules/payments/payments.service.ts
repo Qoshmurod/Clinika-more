@@ -191,7 +191,7 @@ export class PaymentsService {
     payment.queueTickets = tickets.map(presentTicket);
     // Ruling R4: the UI disables edit / delete / cancel up front — the same days `assertOpen` checks (spec §4.5)
     const tz = await this.settings.getTimezone();
-    payment.dayClosed = await this.dayClose.anyClosed(manager, [
+    payment.dayClosed = await this.dayClose.anyClosed(manager, payment.branchId, [
       dateInTz(tz, payment.createdAt),
       ...(payment.transactions ?? []).map((t) => dateInTz(tz, t.createdAt)),
     ]);

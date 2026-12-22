@@ -1,5 +1,6 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post, Put, Query, StreamableFile, UploadedFiles, UseInterceptors } from '@nestjs/common';
 import { ApiBearerAuth, ApiConsumes, ApiOperation, ApiProduces, ApiTags } from '@nestjs/swagger';
+import { BranchRequired } from '../../common/branch-scope/branch.decorators';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Permissions } from '../../common/decorators/permissions.decorator';
 import { ReqMeta } from '../../common/decorators/request-meta.decorator';
@@ -41,6 +42,7 @@ const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.s
 
 @ApiTags('Lab control')
 @ApiBearerAuth()
+@BranchRequired()
 @Controller('lab-control')
 export class LabControlController {
   constructor(

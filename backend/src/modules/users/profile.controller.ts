@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Patch, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { AnyBranch } from '../../common/branch-scope/branch.decorators';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { ReqMeta } from '../../common/decorators/request-meta.decorator';
 import { AuthUser, RequestMeta } from '../../common/types/auth.types';
@@ -10,6 +11,7 @@ import { UsersService } from './users.service';
 
 @ApiTags('Profile')
 @ApiBearerAuth()
+@AnyBranch()
 @Controller('profile')
 export class ProfileController {
   constructor(

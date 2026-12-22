@@ -1,5 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Query, StreamableFile } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiProduces, ApiTags } from '@nestjs/swagger';
+import { BranchRequired } from '../../common/branch-scope/branch.decorators';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Permissions } from '../../common/decorators/permissions.decorator';
 import { ReqMeta } from '../../common/decorators/request-meta.decorator';
@@ -12,6 +13,7 @@ const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.s
 @ApiTags('Day close')
 @ApiBearerAuth()
 @Permissions('DAY_CLOSE')
+@BranchRequired()
 @Controller('day-close')
 export class DayCloseController {
   constructor(private readonly dayClose: DayCloseService) {}

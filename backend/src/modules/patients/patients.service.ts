@@ -18,10 +18,11 @@ import { QueueTicket } from '../queues/entities/queue-ticket.entity';
 import { SettingsService } from '../settings/settings.service';
 import { Visit } from '../visits/entities/visit.entity';
 import { CreatePatientDto, DuplicateCheckQueryDto, PatientQueryDto, UpdatePatientDto } from './dto/patient.dto';
+import { GeoService } from '../geo/geo.service';
 import { Patient } from './entities/patient.entity';
 
 const SORTS = { createdAt: 'p.createdAt', lastName: 'p.lastName', firstName: 'p.firstName', birthDate: 'p.birthDate', patientCode: 'p.patientCode' };
-const FIELDS = ['firstName', 'lastName', 'middleName', 'birthDate', 'gender', 'phone', 'email', 'address', 'passport', 'profession', 'avatar'];
+const FIELDS = ['firstName', 'lastName', 'middleName', 'birthDate', 'gender', 'phone', 'email', 'regionId', 'districtId', 'address', 'passport', 'profession', 'avatar'];
 /** Phone numbers are compared by their last N digits (ignores +998 / spaces / dashes). */
 const PHONE_MATCH_DIGITS = 9;
 const DUPLICATE_LIMIT = 10;
@@ -45,6 +46,7 @@ export class PatientsService {
     private readonly settings: SettingsService,
     @Inject(IMAGE_STORAGE) private readonly images: ImageStorage,
     private readonly orgContracts: OrganizationContractsService,
+    private readonly geo: GeoService,
   ) {}
 
   async findAll(query: PatientQueryDto): Promise<Paginated<PatientWithContracts>> {
@@ -184,6 +186,7 @@ export class PatientsService {
 
   /** Transaction-aware create used both by the REST endpoint and the checkout flow. */
   async createWithManager(manager: EntityManager, dto: CreatePatientDto, actorId: string, meta: RequestMeta): Promise<Patient> {
+    await this.geo.assertPlace(dto.regionId, dto.districtId);
     const repo = manager.getRepository(Patient);
     const avatar = dto.avatar ? await this.images.save(dto.avatar, 'patients') : null;
     const inserted = await repo.save(repo.create({ ...dto, avatar, createdById: actorId }));
@@ -247,6 +250,8 @@ export class PatientsService {
             birthDate: patient.birthDate,
             gender: patient.gender,
             phone: patient.phone,
+            regionId: patient.regionId,
+            districtId: patient.districtId,
             address: patient.address,
             passport: patient.passport,
             orgContractMemberships: memberships,
@@ -270,6 +275,9 @@ export class PatientsService {
     const before = { ...patient };
     const { avatar, ...fields } = dto;
     Object.assign(patient, fields);
+    // A new region without a district drops the old district, which belongs to another region
+    if (dto.regionId !== undefined && dto.regionId !== before.regionId && dto.districtId === undefined) patient.districtId = null;
+    if (dto.regionId !== undefined || dto.districtId !== undefined) await this.geo.assertPlace(patient.regionId, patient.districtId);
     if (avatar !== undefined) patient.avatar = avatar ? await this.images.save(avatar, 'patients') : null;
     await this.repo.save(patient);
     const diff = diffObjects(before, patient, FIELDS);

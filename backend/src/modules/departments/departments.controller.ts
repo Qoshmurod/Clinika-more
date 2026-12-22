@@ -1,5 +1,6 @@
 import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { HeadOfficeOnly } from '../../common/branch-scope/branch.decorators';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Permissions } from '../../common/decorators/permissions.decorator';
 import { ReqMeta } from '../../common/decorators/request-meta.decorator';
@@ -23,12 +24,14 @@ export class DepartmentsController {
     return this.departments.findOne(id);
   }
 
+  @HeadOfficeOnly()
   @Post()
   @Permissions('SERVICES_MANAGE')
   create(@Body() dto: CreateDepartmentDto, @CurrentUser() user: AuthUser, @ReqMeta() meta: RequestMeta) {
     return this.departments.create(dto, user.id, meta);
   }
 
+  @HeadOfficeOnly()
   @Patch(':id')
   @Permissions('SERVICES_MANAGE')
   update(
@@ -40,6 +43,7 @@ export class DepartmentsController {
     return this.departments.update(id, dto, user.id, meta);
   }
 
+  @HeadOfficeOnly()
   @Delete(':id')
   @Permissions('SERVICES_MANAGE')
   remove(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser, @ReqMeta() meta: RequestMeta) {

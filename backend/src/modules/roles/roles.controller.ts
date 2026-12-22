@@ -1,5 +1,6 @@
 import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { AnyBranch } from '../../common/branch-scope/branch.decorators';
 import { Role } from '../../common/constants/enums';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { ReqMeta } from '../../common/decorators/request-meta.decorator';
@@ -11,6 +12,7 @@ import { RolesService } from './roles.service';
 @ApiTags('Roles')
 @ApiBearerAuth()
 @Roles(Role.SUPER_ADMIN)
+@AnyBranch()
 @Controller('roles')
 export class RolesController {
   constructor(private readonly roles: RolesService) {}

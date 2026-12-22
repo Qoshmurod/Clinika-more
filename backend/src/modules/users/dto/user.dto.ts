@@ -68,6 +68,12 @@ export class CreateUserDto extends PersonFieldsDto {
   @IsEnum(UserStatus)
   status?: UserStatus;
 
+  @ApiPropertyOptional({ nullable: true, description: 'Branch of the employee; null — head office (STAFF only, super admin only). Omitted — the current branch' })
+  @IsOptional()
+  @ValidateIf((_o, v) => v !== null)
+  @IsUUID()
+  branchId?: string | null;
+
   @ApiPropertyOptional({ nullable: true, description: 'Permission role (STAFF / DOCTOR only); set by a super admin only' })
   @IsOptional()
   @ValidateIf((_o, v) => v !== null)

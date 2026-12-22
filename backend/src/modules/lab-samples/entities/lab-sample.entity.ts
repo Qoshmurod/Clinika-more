@@ -1,5 +1,6 @@
 import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, OneToOne, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 import type { LabResult } from '../../lab-results/entities/lab-result.entity';
+import { BranchColumn } from '../../../common/branch-scope/branch-column';
 import { Patient } from '../../patients/entities/patient.entity';
 import { QueueTicket } from '../../queues/entities/queue-ticket.entity';
 import { User } from '../../users/entities/user.entity';
@@ -21,6 +22,9 @@ import { SampleStatus, SAMPLE_STATUSES } from '../domain/sample-rules';
 export class LabSample {
   @PrimaryGeneratedColumn('uuid')
   id: string;
+
+  @BranchColumn()
+  branchId: string;
 
   /** Printed on the label, e.g. N2612190001 (day + daily sequence). */
   @Index('uq_lab_samples_barcode', { unique: true })

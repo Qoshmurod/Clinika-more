@@ -274,7 +274,7 @@ export const seedDemoData = async (manager: EntityManager, tz: string): Promise<
     const [queueDate, prefix] = key.split('|');
     await manager.query(
       `INSERT INTO queue_counters (queue_date, prefix, last_number) VALUES ($1, $2, $3)
-       ON CONFLICT (queue_date, prefix) DO UPDATE SET last_number = GREATEST(queue_counters.last_number, EXCLUDED.last_number)`,
+       ON CONFLICT (branch_id, queue_date, prefix) DO UPDATE SET last_number = GREATEST(queue_counters.last_number, EXCLUDED.last_number)`,
       [queueDate, prefix, last],
     );
   }

@@ -1,5 +1,6 @@
 import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Post, Put, Query, Res, StreamableFile } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiProduces, ApiTags } from '@nestjs/swagger';
+import { BranchRequired } from '../../common/branch-scope/branch.decorators';
 import { Response } from 'express';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Permissions } from '../../common/decorators/permissions.decorator';
@@ -17,6 +18,7 @@ const safe = (s: string) => s.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g,
 @ApiTags('Organization contract documents')
 @ApiBearerAuth()
 @Permissions('CONTRACTS_VIEW', 'CONTRACTS_MANAGE')
+@BranchRequired()
 @Controller('organization-contracts')
 export class ContractDocumentsController {
   constructor(

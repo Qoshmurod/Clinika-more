@@ -9,6 +9,7 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import { BranchColumn } from '../../../common/branch-scope/branch-column';
 import { Gender, KioskRequestStatus } from '../../../common/constants/enums';
 import { numericTransformer } from '../../../common/transformers/numeric.transformer';
 import { User } from '../../users/entities/user.entity';
@@ -20,6 +21,9 @@ import type { Patient } from '../../patients/entities/patient.entity';
 export class KioskRequest {
   @PrimaryGeneratedColumn('uuid')
   id: string;
+
+  @BranchColumn()
+  branchId: string;
 
   @Index('uq_kiosk_requests_number', { unique: true })
   @Column({ type: 'int', default: () => "nextval('kiosk_request_number_seq')" })

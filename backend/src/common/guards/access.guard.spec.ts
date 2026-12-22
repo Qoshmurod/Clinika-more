@@ -38,7 +38,7 @@ const user = (role: Role, permissions: PermissionCode[] = []): AuthUser => ({
   role,
   firstName: 'A',
   lastName: 'B',
-  mustChangePassword: false,
+  mustChangePassword: false, branchId: null,
   doctorId: role === Role.DOCTOR ? 'd1' : null,
   isSuperAdmin: role === Role.SUPER_ADMIN,
   permissions,

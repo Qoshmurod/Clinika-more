@@ -1,4 +1,5 @@
 import { Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { BranchDirectory } from '../branches/branch-directory.service';
 import { OrganizationContractsService } from './organization-contracts.service';
 
 const EVERY_MS = 5 * 60 * 1000;
@@ -11,7 +12,10 @@ export class ContractBalanceWatchService implements OnApplicationBootstrap, OnMo
   private timers: NodeJS.Timeout[] = [];
   private running = false;
 
-  constructor(private readonly contracts: OrganizationContractsService) {}
+  constructor(
+    private readonly contracts: OrganizationContractsService,
+    private readonly branches: BranchDirectory,
+  ) {}
 
   onApplicationBootstrap(): void {
     if (process.env.NODE_ENV === 'test') return;
@@ -30,7 +34,7 @@ export class ContractBalanceWatchService implements OnApplicationBootstrap, OnMo
     if (this.running) return;
     this.running = true;
     try {
-      const sent = await this.contracts.checkBalances();
+      const sent = (await this.branches.forEachActive(() => this.contracts.checkBalances())).reduce((a, b) => a + b, 0);
       if (sent) this.logger.log(`Sent ${sent} contract balance alert(s)`);
     } catch (e) {
       this.logger.error(`Balance check failed: ${(e as Error).message}`);

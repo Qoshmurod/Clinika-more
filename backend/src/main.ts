@@ -8,6 +8,7 @@ import compression from 'compression';
 import { NextFunction, Request, Response, json, urlencoded } from 'express';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
+import { requestScope } from './common/branch-scope/branch-scope';
 import { API_PREFIX, SWAGGER_PATH } from './common/constants/app.constants';
 import { AppConfig } from './config/configuration';
 import { RedisIoAdapter } from './modules/realtime/redis-io.adapter';
@@ -23,6 +24,8 @@ async function bootstrap(): Promise<void> {
 
   app.use(json({ limit: config.bodyLimit }));
   app.use(urlencoded({ extended: true, limit: config.bodyLimit }));
+  // After the body parsers: their stream callbacks would lose the async context
+  app.use(requestScope);
   // Strict CSP for everything the API serves; only the Swagger UI page (never on in production by default) gets the
   // inline scripts/styles it needs, so an injected script cannot run on any other response of this origin.
   const strictHeaders = helmet({
@@ -61,7 +64,7 @@ async function bootstrap(): Promise<void> {
     origin: config.corsOrigins,
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'Accept-Language'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'Accept-Language', 'X-Branch-Id'],
     exposedHeaders: ['Content-Disposition'],
     maxAge: 600,
   });

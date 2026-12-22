@@ -2,7 +2,7 @@ import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { Role } from '../../../common/constants/enums';
 import { PermissionCode } from '../../../common/permissions/permissions.catalog';
 import { AuthUser } from '../../../common/types/auth.types';
-import { assertCanManageUser, withVisibleLastLogin } from './staff-rules';
+import { resolveStaffBranch, assertCanManageUser, withVisibleLastLogin } from './staff-rules';
 
 const actor = (role: Role, permissions: PermissionCode[] = []): AuthUser => ({
   id: 'actor',
@@ -10,7 +10,7 @@ const actor = (role: Role, permissions: PermissionCode[] = []): AuthUser => ({
   role,
   firstName: 'A',
   lastName: 'B',
-  mustChangePassword: false,
+  mustChangePassword: false, branchId: null,
   doctorId: null,
   isSuperAdmin: role === Role.SUPER_ADMIN,
   permissions,
@@ -115,5 +115,41 @@ describe('withVisibleLastLogin (M6)', () => {
   it('does not mutate the row', () => {
     withVisibleLastLogin(admin, manager);
     expect(admin.lastLoginAt).toBe(at);
+  });
+});
+
+describe('resolveStaffBranch', () => {
+  const superAdmin = { isSuperAdmin: true, branchId: null };
+  const headStaff = { isSuperAdmin: false, branchId: null };
+  const branchStaff = { isSuperAdmin: false, branchId: 'a' };
+  const create = { current: undefined, requested: undefined, fallback: null };
+
+  it('a super admin account always belongs to the head office', () => {
+    expect(resolveStaffBranch(superAdmin, { ...create, role: Role.SUPER_ADMIN, requested: 'a' })).toBeNull();
+  });
+
+  it('a branch employee staffs their own branch only', () => {
+    expect(resolveStaffBranch(branchStaff, { ...create, role: Role.STAFF })).toBe('a');
+    expect(() => resolveStaffBranch(branchStaff, { ...create, role: Role.STAFF, requested: 'b' })).toThrow('own branch');
+    expect(() => resolveStaffBranch(branchStaff, { ...create, role: Role.STAFF, requested: null })).toThrow('own branch');
+  });
+
+  it('a missing branch never becomes access to all branches', () => {
+    expect(() => resolveStaffBranch(superAdmin, { ...create, role: Role.STAFF })).toThrow('Choose the branch');
+    expect(resolveStaffBranch(superAdmin, { ...create, role: Role.STAFF, fallback: 'b' })).toBe('b');
+  });
+
+  it('only a super admin opens a head office account, and only for STAFF', () => {
+    expect(resolveStaffBranch(superAdmin, { ...create, role: Role.STAFF, requested: null })).toBeNull();
+    expect(() => resolveStaffBranch(headStaff, { ...create, role: Role.STAFF, requested: null })).toThrow('super admin');
+    expect(() => resolveStaffBranch(headStaff, { role: Role.STAFF, requested: null, current: 'a', fallback: null })).toThrow('super admin');
+    expect(() => resolveStaffBranch(superAdmin, { ...create, role: Role.DOCTOR, requested: null })).toThrow('Choose the branch');
+  });
+
+  it('keeps the branch when it is not sent; a doctor cannot move', () => {
+    expect(resolveStaffBranch(headStaff, { role: Role.STAFF, requested: undefined, current: 'a', fallback: 'b' })).toBe('a');
+    expect(resolveStaffBranch(headStaff, { role: Role.STAFF, requested: undefined, current: null, fallback: 'b' })).toBeNull();
+    expect(resolveStaffBranch(headStaff, { role: Role.STAFF, requested: 'b', current: 'a', fallback: null })).toBe('b');
+    expect(() => resolveStaffBranch(headStaff, { role: Role.DOCTOR, requested: 'b', current: 'a', fallback: null, hasDoctorProfile: true })).toThrow('cannot move');
   });
 });
