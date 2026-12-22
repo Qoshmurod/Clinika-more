@@ -359,28 +359,33 @@ const task11 = [
     expectStatus(await ctx.mgr.get('/day-close?date=2026-02-30'), 400, 'impossible date');
     expectStatus(await ctx.mgr.rawPost('/day-close/export', { date: tomorrow, items: [] }), 400, 'export tomorrow');
   }],
-  ['the day lists payments with money per movement method', async () => {
+  ['the day lists CASH money only, per payment (owner decision 2026-11-11)', async () => {
     const [a, b] = ctx.picks;
     const half = Math.round(a.service.price / 2);
     const mixed = await checkout(ctx.reg, { picks: [a], method: 'CASH', paidAmount: half, label: 'mixed: cash part' });
     expectStatus(await ctx.reg.post(`/payments/${mixed.payment.id}/pay`, { amount: mixed.payment.remainingAmount, method: 'CARD' }), 200, 'mixed: card part');
     ctx.mixed = { id: mixed.payment.id, cash: half, card: round(a.service.price - half) };
-    const single = await checkout(ctx.reg, { picks: [a, b], method: 'CARD', label: 'single method, two services' });
+    const single = await checkout(ctx.reg, { picks: [a, b], method: 'CASH', label: 'single method, two services' });
     ctx.single = single.payment;
+    const card = await checkout(ctx.reg, { picks: [b], method: 'CARD', label: 'card only' });
+    ctx.cardOnly = card.payment;
+    const unselected = await checkout(ctx.reg, { picks: [b], method: 'CASH', label: 'cash, left out of the close' });
+    ctx.unselected = unselected.payment;
     const unpaid = await checkout(ctx.reg, { picks: [b], method: 'CASH', paidAmount: 0, label: 'unpaid' });
     ctx.unpaid = unpaid.payment;
 
     const view = await dayView();
     expect(view.closure === null && Array.isArray(view.recent), 'open day', view.closure);
     const m = dayPayment(view, ctx.mixed.id);
-    expect(m && m.dayByMethod.CASH === ctx.mixed.cash && m.dayByMethod.CARD === ctx.mixed.card && Object.keys(m.dayByMethod).length === 2, 'mixed dayByMethod', m);
+    expect(m && m.dayByMethod.CASH === ctx.mixed.cash && Object.keys(m.dayByMethod).length === 1, 'mixed: only the cash part', m);
     expect(m.paymentMethod === 'CASH' && m.createdOnDay === true && m.closedAfter === false && m.items.length === 1, 'mixed row', m);
     const sgl = dayPayment(view, ctx.single.id);
-    expect(sgl && sgl.dayByMethod.CARD === ctx.single.totalAmount && sgl.items.length === 2 && sgl.items.every((i) => i.departmentName && i.doctorName), 'single row', sgl);
+    expect(sgl && sgl.dayByMethod.CASH === ctx.single.totalAmount && sgl.items.length === 2 && sgl.items.every((i) => i.departmentName && i.doctorName), 'single row', sgl);
     expect(dayPayment(view, ctx.unpaid.id)?.dayByMethod.CASH === 0, 'unpaid → { CASH: 0 }', dayPayment(view, ctx.unpaid.id));
     expect(!view.payments.some((p) => p.paymentId === ctx.deletedPaymentId), 'a deleted payment is not part of the day');
-    const byCard = await dayView('&method=CARD');
-    expect(byCard.payments.some((p) => p.paymentId === ctx.mixed.id) && !byCard.payments.some((p) => p.paymentId === ctx.unpaid.id), 'method filter', byCard.payments.length);
+    expect(!dayPayment(view, ctx.cardOnly.id) && view.payments.every((p) => Object.keys(p.dayByMethod).join() === 'CASH'), 'card money is not listed');
+    expect((await dayView('&method=CARD')).payments.length === 0, 'method filter: CARD');
+    expect((await dayView('&method=CASH')).payments.length === view.payments.length, 'method filter: CASH');
     const byDep = await dayView(`&departmentId=${b.department}`);
     expect(byDep.payments.every((p) => p.items.some((i) => i.departmentId === b.department)) && byDep.payments.some((p) => p.paymentId === ctx.unpaid.id), 'department filter');
     ctx.singleItems = sgl.items;
@@ -388,8 +393,7 @@ const task11 = [
   ['export returns xlsx (content-type)', async () => {
     ctx.lines = [
       { paymentId: ctx.mixed.id, method: 'CASH', amount: ctx.mixed.cash },
-      { paymentId: ctx.mixed.id, method: 'CARD', amount: ctx.mixed.card },
-      ...ctx.singleItems.map((i) => ({ paymentId: ctx.single.id, method: 'CARD', paymentItemId: i.paymentItemId, amount: i.amount })),
+      ...ctx.singleItems.map((i) => ({ paymentId: ctx.single.id, method: 'CASH', paymentItemId: i.paymentItemId, amount: i.amount })),
       { paymentId: ctx.unpaid.id, method: 'CASH', amount: 0 },
     ];
     const res = await ctx.mgr.rawPost('/day-close/export', { date: ctx.today, items: ctx.lines });
@@ -397,18 +401,24 @@ const task11 = [
     expect(res.headers.get('content-type')?.startsWith(XLSX), 'xlsx content-type', res.headers.get('content-type'));
     expect(res.headers.get('content-disposition')?.includes(`kun-${ctx.today}.xlsx`), 'file name', res.headers.get('content-disposition'));
     expect(res.buffer.subarray(0, 2).toString() === 'PK' && res.buffer.length > 3000, 'zip payload', res.buffer.length);
-    const mixedItem = dayPayment(await dayView(), ctx.mixed.id).items[0];
-    const bad = await ctx.mgr.rawPost('/day-close/export', { date: ctx.today, items: [{ paymentId: ctx.mixed.id, method: 'CASH', paymentItemId: mixedItem.paymentItemId, amount: 1 }] });
-    expect(bad.status === 400, 'item line of a mixed payment → 400', bad.status);
+    const refused = {
+      'card part of a mixed payment': { paymentId: ctx.mixed.id, method: 'CARD', amount: ctx.mixed.card },
+      'card-only payment': { paymentId: ctx.cardOnly.id, method: 'CARD', amount: ctx.cardOnly.totalAmount },
+      'service line of another payment': { paymentId: ctx.mixed.id, method: 'CASH', paymentItemId: ctx.singleItems[0].paymentItemId, amount: 1 },
+    };
+    for (const [label, line] of Object.entries(refused)) {
+      const bad = await ctx.mgr.rawPost('/day-close/export', { date: ctx.today, items: [line] });
+      expect(bad.status === 400, `${label} → 400`, bad.status);
+    }
     expectStatus(await ctx.reg.post('/day-close', { date: ctx.today, items: ctx.lines }), 403, 'registrar close');
   }],
   ['close today with a mixed CASH+CARD payment → by_method matches lines', async () => {
     expectStatus(await ctx.mgr.post('/day-close', { date: ctx.today, items: [{ paymentId: ctx.mixed.id, method: 'CASH', amount: ctx.mixed.cash + 1 }] }), 400, 'over the day net');
     const res = expectStatus(await ctx.mgr.post('/day-close', { date: ctx.today, items: ctx.lines, note: 'Smoke: kassa' }), 201, 'close');
     const c = res.data;
-    const card = round(ctx.mixed.card + ctx.single.totalAmount);
-    expect(c.date === ctx.today && c.byMethod.CASH === ctx.mixed.cash && c.byMethod.CARD === card && c.byMethod.TRANSFER === 0 && c.byMethod.CONTRACT === 0, 'byMethod from the lines', c.byMethod);
-    expect(c.total === round(ctx.mixed.cash + card) && c.paymentsCount === 3 && c.items.length === ctx.lines.length, 'totals', c);
+    const cash = round(ctx.mixed.cash + ctx.single.totalAmount);
+    expect(c.date === ctx.today && c.byMethod.CASH === cash && c.byMethod.CARD === 0 && c.byMethod.TRANSFER === 0 && c.byMethod.CONTRACT === 0, 'byMethod from the lines', c.byMethod);
+    expect(c.total === cash && c.paymentsCount === 3 && c.items.length === ctx.lines.length, 'totals', c);
     expect(c.items.filter((i) => i.paymentItemId).every((i) => ctx.singleItems.some((s) => s.serviceName === i.label)), 'item labels', c.items);
     expect(c.items.find((i) => i.paymentId === ctx.mixed.id).label === "To'lov bo'yicha" && c.closedBy?.id && c.note === 'Smoke: kassa', 'payment line label / closer', c);
     const view = await dayView();
@@ -430,16 +440,16 @@ const task11 = [
     expect(dayPayment(await dayView(), ctx.unpaid.id).closedAfter === true, 'top-up → closedAfter');
   }],
   ['checkout after close → 201 and appears with closedAfter=true', async () => {
-    const res = await checkout(ctx.reg, { picks: ctx.picks.slice(0, 1), method: 'TRANSFER', label: 'checkout after close' });
+    const res = await checkout(ctx.reg, { picks: ctx.picks.slice(0, 1), method: 'CASH', label: 'checkout after close' });
     const view = await dayView();
     const row = dayPayment(view, res.payment.id);
-    expect(row?.closedAfter === true && row.dayByMethod.TRANSFER === res.payment.totalAmount, 'new payment closedAfter', row);
+    expect(row?.closedAfter === true && row.dayByMethod.CASH === res.payment.totalAmount, 'new payment closedAfter', row);
     expect(dayPayment(view, ctx.mixed.id).closedAfter === false && dayPayment(view, ctx.single.id).closedAfter === false, 'closed lines are not closedAfter');
-    expect(view.closure.total === round(ctx.mixed.cash + ctx.mixed.card + ctx.single.totalAmount), 'closure total unchanged', view.closure);
+    expect(view.closure.total === round(ctx.mixed.cash + ctx.single.totalAmount), 'closure total unchanged', view.closure);
   }],
   ['closed-day export uses the stored lines even after a refund (Excel total = closure.total)', async () => {
     const before = await dayView();
-    expect(dayPayment(before, ctx.transferPayment.id)?.closedAfter === false, 'seen-but-unselected payment is not closedAfter', dayPayment(before, ctx.transferPayment.id));
+    expect(dayPayment(before, ctx.unselected.id)?.closedAfter === false, 'seen-but-unselected payment is not closedAfter', dayPayment(before, ctx.unselected.id));
     // a refund on a closed day is a new movement (allowed, D8) — it lowers the day net under the closed lines
     expectStatus(await ctx.mgr.post(`/payments/${ctx.mixed.id}/refund`, { amount: 1000, reason: 'Smoke: yopilgan kunda qaytarish' }), 200, 'refund');
     const view = await dayView();
@@ -450,7 +460,7 @@ const task11 = [
     const sheet = await readDaySheet(res.buffer);
     expect(sheet.rows.length === c.items.length, 'one row per stored line', { rows: sheet.rows.length, items: c.items.length });
     expect(sheet.totals['Umumiy jami'] === c.total, 'Excel total = closure.total', { totals: sheet.totals, total: c.total });
-    expect(sheet.totals['NAQD jami'] === c.byMethod.CASH && sheet.totals['KARTA jami'] === c.byMethod.CARD, 'method totals = closure.byMethod', { totals: sheet.totals, byMethod: c.byMethod });
+    expect(sheet.totals['NAQD jami'] === c.byMethod.CASH && !sheet.totals['KARTA jami'], 'method totals = closure.byMethod', { totals: sheet.totals, byMethod: c.byMethod });
     expect(round(sheet.rows.reduce((sum, r) => sum + r.amount, 0)) === c.total, 'rows sum to the closure total', sheet.rows);
     const receipts = sheet.rows.map((r) => r.receipt);
     expect(receipts.every((r, i) => i === 0 || receipts[i - 1] <= r), 'rows in payment order', receipts);

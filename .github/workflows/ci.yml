@@ -1,5 +1,6 @@
 # Runs on every push and pull request: type-check, unit tests and production build of both apps,
-# plus a dependency audit that fails on high/critical vulnerabilities in what ships to production.
+# a dependency audit that fails on high/critical vulnerabilities in what ships to production, and the API smoke tests
+# against a real PostgreSQL and Redis with the demo data.
 name: CI
 
 on:
@@ -36,6 +37,66 @@ jobs:
         run: npm run build
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
+
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: shifoxona
+          POSTGRES_USER: shifoxona
+          POSTGRES_PASSWORD: smoke
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U shifoxona" --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
+    # Throwaway values: the database lives only as long as this job
+    env:
+      NODE_ENV: development
+      TIMEZONE: Asia/Tashkent
+      DATABASE_HOST: localhost
+      DATABASE_PORT: 5432
+      DATABASE_NAME: shifoxona
+      DATABASE_USER: shifoxona
+      DATABASE_PASSWORD: smoke
+      REDIS_HOST: localhost
+      REDIS_PORT: 6379
+      JWT_SECRET: ci-only-access-secret-at-least-32-characters
+      JWT_REFRESH_SECRET: ci-only-refresh-secret-at-least-32-characters
+      BCRYPT_ROUNDS: 4
+      THROTTLE_LIMIT: 1000000
+      LOGIN_THROTTLE_LIMIT: 100000
+      SEED_DEMO_DATA: 'true'
+      UPDATE_STATE_DIR: /tmp/no-update-agent
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - name: Database with demo data
+        run: |
+          PGPASSWORD=$DATABASE_PASSWORD psql -h localhost -U "$DATABASE_USER" -d "$DATABASE_NAME" -v ON_ERROR_STOP=1 -f ../docker/postgres/init.sql
+          npm run migration:run:prod
+          npm run seed:prod
+      - name: Smoke tests
+        run: |
+          node dist/main.js > /tmp/api.log 2>&1 &
+          for i in $(seq 60); do curl -sf localhost:4000/api/v1/health > /dev/null && break; sleep 1; done
+          node test/smoke/run-all.mjs
+      - name: API log
+        if: failure()
+        run: tail -200 /tmp/api.log
 
   frontend:
     runs-on: ubuntu-latest

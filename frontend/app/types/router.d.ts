@@ -15,6 +15,8 @@ declare module '#app' {
     /** i18n key for the page title (document title + navbar). */
     /** The page works inside one branch: BranchGate asks for it while all branches are shown. */
     branchRequired?: boolean
+    /** Shared by all branches: `permissions` count for head office staff only. */
+    shared?: boolean
     titleKey?: string
   }
 }

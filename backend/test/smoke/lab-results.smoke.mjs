@@ -31,6 +31,16 @@ const startedVisit = async (doctorApi, service, doctor) => {
   return { ticket, paymentId: res.payment?.id ?? res.paymentId };
 };
 
+/** Runs `fn` with "results only after the visit is paid" off, then turns the setting back on. */
+const withoutPaymentRule = async (fn) => {
+  expectOk(await ctx.sa.patch('/settings', { resultsRequirePayment: false }), 'payment rule off');
+  try {
+    return await fn();
+  } finally {
+    expectOk(await ctx.sa.patch('/settings', { resultsRequirePayment: true }), 'payment rule back on');
+  }
+};
+
 const scenarios = [
   ['set-up: laborant, another doctor, a patient', async () => {
     ctx.sa = await superAdmin();
@@ -60,7 +70,11 @@ const scenarios = [
 
   ['upload rules: own visit only, file type checked, patient must match', async () => {
     expectStatus(await upload(ctx.other, { patientId: ctx.patient.id, queueTicketId: ctx.visit.ticket.id }), 403, 'another doctor → 403');
-    expectStatus(await upload(ctx.lab, { patientId: ctx.patient.id }), 403, 'doctor without a visit → 403');
+    const unlinked = expectStatus(await upload(ctx.lab, { patientId: ctx.patient.id }), 400, 'results need a paid visit (default setting) → 400');
+    expect(unlinked.error?.code === 'RESULT_NEEDS_VISIT', 'code RESULT_NEEDS_VISIT', unlinked.error);
+    await withoutPaymentRule(async () => {
+      expectStatus(await upload(ctx.lab, { patientId: ctx.patient.id }), 403, 'rule off: doctor without a visit → 403');
+    });
     expectStatus(await upload(ctx.reg, { patientId: ctx.patient.id }), 403, 'registrar (no LAB_RESULTS_MANAGE) → 403');
     expectStatus(
       await upload(ctx.lab, { patientId: ctx.patient.id, queueTicketId: ctx.visit.ticket.id }, { name: 'natija.pdf', type: 'application/pdf', data: exeFile() }),
@@ -83,11 +97,10 @@ const scenarios = [
   }],
 
   ['staff with LAB_RESULTS_MANAGE upload without a visit; the title can be given', async () => {
-    const res = expectStatus(
-      await upload(ctx.sa, { patientId: ctx.patient.id, title: 'Tashqi laboratoriya: TTG' }, { name: 'ttg.png', type: 'image/png', data: Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex') }),
-      201,
-      'upload without a visit',
-    );
+    const send = () =>
+      upload(ctx.sa, { patientId: ctx.patient.id, title: 'Tashqi laboratoriya: TTG' }, { name: 'ttg.png', type: 'image/png', data: Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex') });
+    expect(expectStatus(await send(), 400, 'default setting').error?.code === 'RESULT_NEEDS_VISIT', 'a visit is needed by default');
+    const res = await withoutPaymentRule(async () => expectStatus(await send(), 201, 'upload without a visit'));
     ctx.external = res.data;
     expect(ctx.external.queueTicketId === null && ctx.external.title === 'Tashqi laboratoriya: TTG', 'external result', ctx.external);
   }],
@@ -101,10 +114,15 @@ const scenarios = [
     expectStatus(await ctx.sa.get('/lab-results?patientId=not-a-uuid'), 400, 'bad patient id → 400');
   }],
 
-  ['download returns the same bytes as an attachment', async () => {
+  ['download: the original keeps its bytes, the default copy carries the verification QR', async () => {
     const res = await ctx.sa.raw(`/lab-results/${ctx.result.id}/file`);
     expectStatus(res, 200, 'download');
-    expect(res.buffer.equals(pdfFile('Qon tahlili')), 'same bytes');
+    const uploaded = pdfFile('Qon tahlili');
+    expect(res.buffer.subarray(0, 4).toString() === '%PDF' && !res.buffer.equals(uploaded), 'stamped copy');
+    const original = await ctx.sa.raw(`/lab-results/${ctx.result.id}/file?original=true`);
+    expectStatus(original, 200, 'original');
+    expect(original.buffer.equals(uploaded), 'original: same bytes');
+    expectStatus(await ctx.lab.raw(`/lab-results/${ctx.result.id}/file?original=true`), 403, 'original needs LAB_RESULTS_MANAGE');
     expect(String(res.headers.get('content-disposition')).startsWith('attachment'), 'attachment', res.headers.get('content-disposition'));
     expect(res.headers.get('x-content-type-options') === 'nosniff', 'nosniff');
   }],

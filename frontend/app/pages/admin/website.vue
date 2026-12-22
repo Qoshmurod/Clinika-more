@@ -4,7 +4,7 @@ import type { Article, SiteContent, WebsiteLocale, WebsiteSettings } from '~/typ
 import type { GalleryImage } from '~/components/website/WebsiteImagesField.vue'
 import { WEBSITE_LOCALES } from '~/types/api'
 
-definePageMeta({ permissions: ['WEBSITE_MANAGE', 'WEBSITE_SETTINGS'], titleKey: 'nav.website' })
+definePageMeta({ permissions: ['WEBSITE_MANAGE', 'WEBSITE_SETTINGS'], shared: true, titleKey: 'nav.website' })
 
 const { t } = useI18n()
 const api = useApi()

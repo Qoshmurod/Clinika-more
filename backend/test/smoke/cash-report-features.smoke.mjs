@@ -4,6 +4,10 @@ import { asUser, createPatient, expect, expectOk, expectStatus, loginSession, ma
 
 const ctx = {};
 const PASSWORD = 'Smoke2026x';
+/** Codes the "Administrator" preset does not get: a super admin gives them one by one. */
+const SEPARATE_CODES = ['PAYMENT_VALIDITY_SET', 'PAYMENTS_BACKDATE', 'DAY_REOPEN', 'QUEUE_RESTORE'];
+/** Same set of permission codes, whatever the order (the catalog grows with new modules). */
+const sameCodes = (a, b) => a.length === b.length && b.every((code) => a.includes(code));
 
 const meOf = async (api) => expectStatus(await api.get('/auth/me'), 200, 'me').data;
 const rowOf = async (api, login) => {
@@ -22,11 +26,13 @@ await runScenarios(
       ctx.reg = await registrar();
       ctx.saMe = await meOf(ctx.sa);
       ctx.mgrMe = await meOf(ctx.mgr);
-      expect(ctx.saMe.role === 'SUPER_ADMIN' && ctx.saMe.permissions.length === 31 && ctx.saMe.grantable.length === 31, 'admin01 is super admin', ctx.saMe);
+      ctx.codes = expectStatus(await ctx.sa.get('/permissions/catalog'), 200, 'catalog').data.map((c) => c.code);
+      expect(ctx.saMe.role === 'SUPER_ADMIN' && sameCodes(ctx.saMe.permissions, ctx.codes) && sameCodes(ctx.saMe.grantable, ctx.codes), 'admin01 is super admin', ctx.saMe);
     }],
-    ['permission catalog: 31 codes with sections and uz/ru/en/tr labels', async () => {
+    ['permission catalog: unique codes with sections and uz/ru/en/tr labels', async () => {
       const catalog = expectStatus(await ctx.reg.get('/permissions/catalog'), 200, 'catalog').data;
-      expect(catalog.length === 31 && catalog.every((c) => c.section && c.code && c.labelUz && c.labelRu && c.labelEn && c.labelTr), '31 codes labelled in uz/ru/en/tr', catalog);
+      expect(catalog.length >= 31 && new Set(catalog.map((c) => c.code)).size === catalog.length, 'unique codes', catalog.length);
+      expect(catalog.every((c) => c.section && c.code && c.labelUz && c.labelRu && c.labelEn && c.labelTr), 'every code labelled in uz/ru/en/tr', catalog);
     }],
     ['registrar cannot open staff list (403)', async () => {
       expectStatus(await ctx.reg.get('/users'), 403, 'registrar /users');
@@ -60,7 +66,7 @@ await runScenarios(
       const me = await meOf(ctx.kassir);
       expect(me.role === 'STAFF' && me.roleId === ctx.roleId && me.roleName === ctx.roleName, 'role fields', me);
       expect(me.permissions.join() === 'PAYMENTS_VIEW' && me.grantable.length === 0, 'effective permissions', me);
-      expect(ctx.mgrMe.roleName === 'Administrator' && ctx.mgrMe.permissions.length === 31, 'manager01 = Administrator', ctx.mgrMe);
+      expect(ctx.mgrMe.roleName === 'Administrator' && sameCodes(ctx.mgrMe.permissions, ctx.codes.filter((c) => !SEPARATE_CODES.includes(c))), 'manager01 = Administrator', ctx.mgrMe);
       expect(ctx.mgrMe.grantable.join() === 'PAYMENTS_EDIT', 'manager01 may grant PAYMENTS_EDIT only', ctx.mgrMe.grantable);
       const session = await loginSession(ctx.kassirLogin, PASSWORD);
       expect(session.user.permissions.join() === 'PAYMENTS_VIEW' && session.user.roleName === ctx.roleName, 'login user view', session.user);
@@ -160,11 +166,15 @@ await runScenarios(
       expectStatus(await ctx.kassir.post(`/patient-contracts/${active.id}/cancel`, { reason: 'smoke' }), 403, 'cancel without either code');
       expectStatus(await ctx.reg.post(`/patient-contracts/${active.id}/cancel`, { reason: 'smoke' }), 403, 'registrar cancels active');
       expectOk(await ctx.sa.put(`/permissions/users/${ctx.kassirId}`, { permission: 'PAYMENTS_EDIT', enabled: true }), 'grant PAYMENTS_EDIT');
+      // without this code money is limited to the user's own departments, and other contracts are "not found"
+      expectStatus(await ctx.kassir.post(`/patient-contracts/${active.id}/cancel`, { reason: 'smoke' }), 404, "outside the user's departments");
+      expectOk(await ctx.sa.put(`/permissions/users/${ctx.kassirId}`, { permission: 'PAYMENTS_VIEW_ALL', enabled: true }), 'grant PAYMENTS_VIEW_ALL');
       try {
         expectStatus(await ctx.kassir.post(`/patient-contracts/${pending.id}/cancel`, { reason: 'smoke' }), 403, 'PAYMENTS_EDIT cancels draft');
         const res = expectStatus(await ctx.kassir.post(`/patient-contracts/${active.id}/cancel`, { reason: 'smoke' }), 200, 'PAYMENTS_EDIT cancels active');
         expect(res.data.status === 'CANCELLED', 'active contract cancelled', res.data.status);
       } finally {
+        expectOk(await ctx.sa.put(`/permissions/users/${ctx.kassirId}`, { permission: 'PAYMENTS_VIEW_ALL', enabled: false }), 'revoke PAYMENTS_VIEW_ALL');
         expectOk(await ctx.sa.put(`/permissions/users/${ctx.kassirId}`, { permission: 'PAYMENTS_EDIT', enabled: false }), 'revoke PAYMENTS_EDIT');
       }
       expectStatus(await ctx.reg.post(`/patient-contracts/${pending.id}/cancel`, { reason: 'smoke' }), 200, 'registrar cancels draft');

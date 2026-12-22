@@ -219,6 +219,9 @@ const usage = [
     expect(ctx.contract.status === 'ACTIVE' && item(ctx.a.service.id).usedQuantity === 1, 'reopened', ctx.contract.status);
   }],
   ['admin cannot cancel while a visit is in progress (409)', async () => {
+    // a visit left IN_PROGRESS by another smoke run would block `start`
+    const busy = expectStatus(await ctx.admin.get(`/queues?doctorId=${ctx.b.doctor.id}&status=IN_PROGRESS&limit=10`), 200, 'busy').data;
+    for (const t of busy) expectStatus(await ctx.admin.post(`/queues/${t.id}/complete`, {}), 200, 'complete leftover');
     for (const step of ['call', 'start']) expectOk(await ctx.admin.post(`/queues/${ctx.ticketB.id}/${step}`, {}), step);
     const res = expectStatus(await ctx.admin.post(url('/cancel'), { reason: 'x' }), 409, 'cancel during visit');
     expect(res.error.code === 'CONTRACT_VISIT_IN_PROGRESS', 'code', res.error);

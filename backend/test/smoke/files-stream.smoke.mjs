@@ -143,7 +143,7 @@ await runScenarios(
       expect(res.data.contract.clientsCount === 5, 'no new clients', res.data.contract);
     }],
     ['namesakes: an ambiguous row is skipped with both patient codes; a phone decides', async () => {
-      const twin = (phone) => ctx.mgr.post('/patients', { firstName: 'Egizak', lastName: `Ikki${ctx.tag}`, phone });
+      const twin = (phone) => ctx.mgr.post('/patients', { firstName: 'Egizak', lastName: `Ikki${ctx.tag}`, middleName: 'Smokovich', birthDate: '1990-05-01', phone });
       const a = expectStatus(await twin('+998901110001'), 201, 'twin A').data;
       const b = expectStatus(await twin('+998901110002'), 201, 'twin B').data;
       const list = xlsxFile([
@@ -163,7 +163,7 @@ await runScenarios(
     }],
     ['patronymics: Botirovich ≠ existing Anvarovich (new patient), Anvar o‘g‘li = Anvarovich (linked), namesakes in one file → two patients', async () => {
       const t = ctx.tag;
-      const anvarovich = expectStatus(await ctx.mgr.post('/patients', { lastName: `Karimov${t}`, firstName: 'Jasur', middleName: 'Anvarovich' }), 201, 'existing').data;
+      const anvarovich = expectStatus(await ctx.mgr.post('/patients', { lastName: `Karimov${t}`, firstName: 'Jasur', middleName: 'Anvarovich', birthDate: '1990-05-01' }), 201, 'existing').data;
       const list = xlsxFile([
         ['F.I.O', 'Lavozim'],
         [`Karimov${t} Jasur Botirovich`, 'Haydovchi'],
@@ -305,7 +305,7 @@ await runScenarios(
       expectOk(await ctx.mgr.patch(`/organization-contracts/${ctx.open.id}`, { isActive: true }), 'reactivate');
     }],
     ['new-patient checkout with listed contract → 409', async () => {
-      const patient = { firstName: 'Yangi', lastName: `Bemor${ctx.tag}`, phone: '+998901112233' };
+      const patient = { firstName: 'Yangi', lastName: `Bemor${ctx.tag}`, middleName: 'Smokovich', birthDate: '1990-05-01', phone: '+998901112233' };
       const listed = expectStatus(await ctx.reg.post('/registrations', { ...checkoutBody(undefined, ctx.contract.id), patient }), 409, 'new patient, listed');
       expect(listed.error?.code === 'NOT_IN_CONTRACT_LIST', 'code', listed.error);
       // patient search also matches phone digits, so compare by name
@@ -484,7 +484,7 @@ await runScenarios(
     }],
     ['patient import: patronymics decide between namesakes (Botirovich new, Anvar o‘g‘li = Anvarovich, Sobirovich = Sobir o‘g‘li)', async () => {
       const t = ctx.tag;
-      const existing = expectStatus(await ctx.mgr.post('/patients', { lastName: `Patron${t}ov`, firstName: 'Jasur', middleName: 'Anvarovich' }), 201, 'existing').data;
+      const existing = expectStatus(await ctx.mgr.post('/patients', { lastName: `Patron${t}ov`, firstName: 'Jasur', middleName: 'Anvarovich', birthDate: '1990-05-01' }), 201, 'existing').data;
       const list = xlsxFile([
         ['Familiya', 'Ism', 'Otasining ismi'],
         [`Patron${t}ov`, 'Jasur', 'Botirovich'],

@@ -101,8 +101,7 @@ A table with more rows than allowed (patient import: 5 000; other lists: 20 000)
 
 ```ts
 type Role = 'SUPER_ADMIN' | 'STAFF' | 'DOCTOR' | 'KIOSK'   // account type; what STAFF/DOCTOR may do = permissions (docs/roles-permissions.md)
-type PermissionCode = string   // one of the 27 codes of GET /permissions/catalog
-type PermissionCode = string   // one of the 31 codes of GET /permissions/catalog
+type PermissionCode = string   // one of the 55 codes of GET /permissions/catalog
 type UserStatus = 'ACTIVE' | 'INACTIVE' | 'BLOCKED'
 type Gender = 'MALE' | 'FEMALE'
 type PaymentMethod = 'CASH' | 'CARD' | 'TRANSFER' | 'CONTRACT' // UI: NAQD / KARTA / O'TKAZMA / SHARTNOMA
@@ -656,8 +655,7 @@ Audit module `roles` (`CREATE`/`UPDATE`/`DELETE`).
 
 | Method | Path | Access | Body / Query | Returns |
 |---|---|---|---|---|
-| GET | `/permissions/catalog` | any | – | `{ section, code, labelUz, labelRu }[]` — the 27 codes in catalog order; sections: `cashDesk, reports, dayClose, patients, reception, servicesDoctors, staff, contracts, guaranteeLetters, system` |
-| GET | `/permissions/catalog` | any | – | `{ section, code, labelUz, labelRu }[]` — the 31 codes in catalog order; sections: `cashDesk, reports, dayClose, patients, reception, servicesDoctors, staff, contracts, guaranteeLetters, labResults, website, system` |
+| GET | `/permissions/catalog` | any | – | `{ section, code, labelUz, labelRu }[]` — the 55 codes in catalog order; sections: `cashDesk, reports, dayClose, patients, reception, servicesDoctors, staff, contracts, guaranteeLetters, labResults, reagents, equipment, control, system, website` |
 | GET | `/permissions/users` | super admin or any user with a grantable code — from a `can_grant` grant or from their role (else 403) | list params (`search` by login / name) | `PermissionUserRow[]` paginated — only `STAFF` and `DOCTOR` accounts |
 | PUT | `/permissions/users/:userId` | same | `{ permission, enabled, canGrant? }` | `PermissionUserRow` |
 | GET | `/permissions/roles` | same | – | `{ id, name, description, permissions, grantable }[]` — roles the caller may assign: super admin all; a delegate the roles whose codes are all in its `grantable` and whose `grantable` is empty |
@@ -674,7 +672,7 @@ interface PermissionUserRow {
 
 `enabled = true` grants, `false` revokes the direct grant (a role permission stays). `canGrant` (may pass the code on) can be set by a super admin only; omitted = unchanged. A delegate (holds the code with `can_grant`) may grant/revoke that code for others, never for themselves, never `canGrant = true`, and cannot touch a grant that already has `canGrant` (403). Target `SUPER_ADMIN`/`KIOSK` → 400; unknown user → 404. Audit `GRANT` / `REVOKE` (module `permissions`). Changes apply from the next request; realtime rooms from the next socket connection.
 
-### 4.18 Day close — `/day-close` (`DAY_CLOSE`; reopen: SUPER_ADMIN)
+### 4.18 Day close — `/day-close` (`DAY_CLOSE`; reopen: `DAY_REOPEN`)
 
 A "day" is a clinic-local calendar day (settings timezone). It contains every non-deleted payment **created** that day plus every payment with a **money movement** that day. Money is counted per movement method (`payment_transactions.method`), not per `payments.method`.
 
@@ -683,7 +681,7 @@ A "day" is a clinic-local calendar day (settings timezone). It contains every no
 | GET | `/day-close` | DAY_CLOSE | `date?` (`YYYY-MM-DD`, default today), `method?`, `departmentId?`, `contractId?` | `DayCloseView` |
 | POST | `/day-close/export` | DAY_CLOSE | `{ date, items: ClosureLine[] }` | `.xlsx` file `kun-YYYY-MM-DD.xlsx` (HTTP 200, nothing is saved) |
 | POST | `/day-close` | DAY_CLOSE | `{ date, items: ClosureLine[], note? (≤ 500) }` | 201 `DayClosure` |
-| DELETE | `/day-close/:date` | SUPER_ADMIN | – | `{ ok: true }` — reopens (404 if the day is not closed); audit `DAY_REOPEN` |
+| DELETE | `/day-close/:date` | DAY_REOPEN | – | `{ ok: true }` — reopens (404 if the day is not closed); audit `DAY_REOPEN` |
 
 ```ts
 interface ClosureLine {
@@ -718,7 +716,8 @@ interface DayClosePayment {
 ```
 
 Line validation (`400`): at least one line; the payment must be in that day's set; `method` must be in its `dayByMethod`; a service line only for a single-method payment and an item of that payment; the sum of one `(payment, method)` stays between 0 and `dayByMethod[method]` (negative net: between it and 0); a future date is refused; a malformed date is refused. Closing an already closed day → `409 DAY_ALREADY_CLOSED`.
-After closing, existing payments/movements of that day cannot be edited, deleted or cancelled (`409 DAY_CLOSED`). New money (checkout, top-up, refund, package-contract payment) is still accepted and shows as `closedAfter` until a super admin reopens and closes the day again. Audit `DAY_CLOSE` / `EXPORT` (module `day-close`).
+Only CASH is listed and closed: `dayByMethod` holds the cash net, card / transfer / contract money is left out. On the Reports page confirmed cash is shown as CARD.
+After closing, existing payments/movements of that day cannot be edited, deleted or cancelled (`409 DAY_CLOSED`). New money (checkout, top-up, refund, package-contract payment) is still accepted and shows as `closedAfter` until the day is reopened and closed again. Audit `DAY_CLOSE` / `EXPORT` (module `day-close`).
 
 ### 4.19 Organization contracts — `/organization-contracts`
 

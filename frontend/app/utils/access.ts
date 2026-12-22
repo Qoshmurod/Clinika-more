@@ -9,7 +9,7 @@ export function canAccessMeta(auth: ReturnType<typeof useAuthStore>, meta: Route
   const { roles, permissions } = meta
   if (!roles && !permissions) return true
   if (roles && auth.hasRole(...roles)) return true
-  if (permissions && auth.can(...permissions)) return true
+  if (permissions && (meta.shared ? auth.canShared(...permissions) : auth.can(...permissions))) return true
   return false
 }
 

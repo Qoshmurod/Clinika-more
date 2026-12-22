@@ -21,16 +21,11 @@ So‘ng http://localhost:3000 ni oching va `admin01` / `admin01` bilan kiring. B
 
 ## 1. Loyiha haqida
 
-Akkaunt turi (`users.role`) xulqni belgilaydi; **nima qila olishi** esa dinamik rollar va 27 ta ruxsat (permission) bilan beriladi:
+Akkaunt turi (`users.role`) xulqni belgilaydi; **nima qila olishi** esa dinamik rollar va 55 ta ruxsat (permission) bilan beriladi:
 
 | Akkaunt turi | Imkoniyatlar |
 |---|---|
-| **SUPER_ADMIN** | Hamma 27 ruxsat o‘zidan. Faqat u: audit log, rollar yaratish, xodimga ruxsat berish ("boshqalarga bera oladi" belgisi bilan), parol tiklash, kunni qayta ochish, sozlamalar. Super admin boshqalarga ko‘rinmaydi: xodimlar ro‘yxatida yo‘q, uning audit va kirish yozuvlarini faqat o‘zi ko‘radi (boshqa super adminlar ham ko‘rmaydi) |
-Akkaunt turi (`users.role`) xulqni belgilaydi; **nima qila olishi** esa dinamik rollar va 31 ta ruxsat (permission) bilan beriladi:
-
-| Akkaunt turi | Imkoniyatlar |
-|---|---|
-| **SUPER_ADMIN** | Hamma 31 ruxsat o‘zidan. Faqat u: audit log, rollar yaratish, xodimga ruxsat berish ("boshqalarga bera oladi" belgisi bilan), parol tiklash, kunni qayta ochish, sozlamalar. Super admin boshqalarga ko‘rinmaydi: xodimlar ro‘yxatida yo‘q, uning audit va kirish yozuvlarini faqat o‘zi ko‘radi (boshqa super adminlar ham ko‘rmaydi) |
+| **SUPER_ADMIN** | Hamma 55 ruxsat o‘zidan. Faqat u: audit log, rollar yaratish, xodimga ruxsat berish ("boshqalarga bera oladi" belgisi bilan), parol tiklash, kunni qayta ochish, sozlamalar. Super admin boshqalarga ko‘rinmaydi: xodimlar ro‘yxatida yo‘q, uning audit va kirish yozuvlarini faqat o‘zi ko‘radi (boshqa super adminlar ham ko‘rmaydi) |
 | **STAFF** | Registrator, kassir, boshqaruvchi… Ruxsatlari **rol** (masalan, "Administrator", "Registrator" yoki o‘zingiz yaratgan rol) + xodimga alohida berilgan ruxsatlardan iborat |
 | **DOCTOR** | O‘z kabineti, xonasi, xizmatlari, navbat, chaqirish, ko‘rik (start/complete), skip. Laborant (natija beradigan bo‘lim shifokori) o‘z ko‘riklariga tahlil natijasini yuklaydi. Xohlansa unga ham rol/ruxsat (masalan, hisobot) berish mumkin |
 | **KIOSK** | Touchscreen: bo‘lim → xizmatlar → jami summa → ma'lumotlar → yuborish. Ruxsat olmaydi |
@@ -40,8 +35,7 @@ Akkaunt turi (`users.role`) xulqni belgilaydi; **nima qila olishi** esa dinamik 
 
 - **Filiallar** (`/admin/branches`): har filialning bemorlari, to‘lovlari, navbati va xodimlari alohida (PostgreSQL row-level security); bosh ofis hammasini ko‘radi va solishtiradi. Manzillar O‘zbekistonning 14 hududi, 175 tumani va 31 shahri ro‘yxatidan tanlanadi. Batafsil: [docs/branches.md](docs/branches.md)
 - Kiosk murojaati, bemor qidirish/yaratish, registratura (checkout), real-time navbat, shifokor kabineti, TV ekran, hisobotlar, audit, kirish tarixi
-- **Dinamik rollar va 27 ruxsat**, xodimga to‘g‘ridan-to‘g‘ri ruxsat va uni boshqalarga berish huquqi (delegatsiya — xodim yoki rol darajasida; delegat o‘z doirasidagi rollarni xodimlarga biriktira oladi), super admin
-- **Dinamik rollar va 31 ruxsat**, xodimga to‘g‘ridan-to‘g‘ri ruxsat va uni boshqalarga berish huquqi (delegatsiya — xodim yoki rol darajasida; delegat o‘z doirasidagi rollarni xodimlarga biriktira oladi), super admin
+- **Dinamik rollar va 55 ruxsat**, xodimga to‘g‘ridan-to‘g‘ri ruxsat va uni boshqalarga berish huquqi (delegatsiya — xodim yoki rol darajasida; delegat o‘z doirasidagi rollarni xodimlarga biriktira oladi), super admin
 - **Kunni yopish** (`/admin/day-close`): kassir qatorlarni tasdiqlaydi, Excel yuklaydi; yopilgan kun to‘lovlari o‘zgarmaydi, kunni faqat super admin qayta ochadi
 - **To‘lovni tahrirlash va o‘chirish** (sabab bilan, eski qiymat auditda) va yangi to‘lov turi **TRANSFER** (bank o‘tkazmasi)
 - **Tashkilot shartnomalari**: fayl va mijozlar ro‘yxati (Excel/Word/CSV), bemor qidiruvida shartnoma belgisi; ro‘yxati bor shartnoma bo‘yicha ro‘yxatda yo‘q bemorga to‘lov o‘tmaydi
@@ -231,8 +225,7 @@ Demo akkauntlar (paroli login bilan bir xil) production serverda yaratilmaydi: u
 
 ## 13. Rollar va ruxsatlar
 
-Backend'da global `JwtAuthGuard` (hamma endpoint default yopiq) + `AccessGuard`: `@Roles()` (akkaunt turi) va `@Permissions()` (27 ta ruxsatdan istalgani yetarli). Metod darajasidagi qoida klass darajasidagisini **almashtiradi**; super admin barcha `@Permissions` tekshiruvidan o‘tadi, lekin faqat shifokor/kiosk uchun yo‘llardan (`/queues/my`) emas. Har bir so‘rovda foydalanuvchi, uning roli va ruxsatlari DB'dan qayta o‘qiladi — bloklangan xodim yoki o‘zgargan ruxsat darhol kuchga kiradi. Frontend route guard (`middleware/auth.global.ts`) faqat UX uchun; himoya backend'da.
-Backend'da global `JwtAuthGuard` (hamma endpoint default yopiq) + `AccessGuard`: `@Roles()` (akkaunt turi) va `@Permissions()` (31 ta ruxsatdan istalgani yetarli). Metod darajasidagi qoida klass darajasidagisini **almashtiradi**; super admin barcha `@Permissions` tekshiruvidan o‘tadi, lekin faqat shifokor/kiosk uchun yo‘llardan (`/queues/my`) emas. Har bir so‘rovda foydalanuvchi, uning roli va ruxsatlari DB'dan qayta o‘qiladi — bloklangan xodim yoki o‘zgargan ruxsat darhol kuchga kiradi. Frontend route guard (`middleware/auth.global.ts`) faqat UX uchun; himoya backend'da.
+Backend'da global `JwtAuthGuard` (hamma endpoint default yopiq) + `AccessGuard`: `@Roles()` (akkaunt turi) va `@Permissions()` (55 ta ruxsatdan istalgani yetarli). Metod darajasidagi qoida klass darajasidagisini **almashtiradi**; super admin barcha `@Permissions` tekshiruvidan o‘tadi, lekin faqat shifokor/kiosk uchun yo‘llardan (`/queues/my`) emas. Har bir so‘rovda foydalanuvchi, uning roli va ruxsatlari DB'dan qayta o‘qiladi — bloklangan xodim yoki o‘zgargan ruxsat darhol kuchga kiradi. Frontend route guard (`middleware/auth.global.ts`) faqat UX uchun; himoya backend'da.
 
 Ruxsat katalogi `GET /permissions/catalog`dan olinadi. Rol yaratish va ruxsat berish — super admin sahifalarida. Endpoint → ruxsat matritsasi, delegatsiya qoidalari, real-time xonalar: [docs/roles-permissions.md](docs/roles-permissions.md).
 
@@ -303,6 +296,7 @@ Nginx + HTTPS, WebSocket proxy, masshtablash, backup va tekshiruv ro‘yxati: [d
 cd backend
 npm run lint                                  # TypeScript tekshiruvi
 npm test                                      # unit testlar (jest)
+node test/smoke/run-all.mjs                   # hamma smoke testlar ketma-ket (CI ham shuni ishga tushiradi)
 node test/smoke/checkout.smoke.mjs            # → OK (5 scenarios)
 node test/smoke/patient-contracts.smoke.mjs   # → OK (42 scenarios)
 node test/smoke/cash-report-features.smoke.mjs # rollar, ruxsatlar, delegatsiya, audit ko‘rinishi

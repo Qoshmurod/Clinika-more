@@ -18,8 +18,7 @@ Authorization is enforced **on the backend** by global guards (the frontend guar
 
 | Type | Meaning |
 |---|---|
-| `SUPER_ADMIN` | Owner of the system. Implicitly holds all 27 permissions and may grant all of them. Only a super admin manages other super admins, roles, direct grants (with "can grant"), password resets, reopening a closed day and settings. At least one active super admin must remain. Invisible to everyone else (see [Super admin visibility](#super-admin-visibility)). |
-| `SUPER_ADMIN` | Owner of the system. Implicitly holds all 31 permissions and may grant all of them. Only a super admin manages other super admins, roles, direct grants (with "can grant"), password resets, reopening a closed day and settings. At least one active super admin must remain. Invisible to everyone else (see [Super admin visibility](#super-admin-visibility)). |
+| `SUPER_ADMIN` | Owner of the system. Implicitly holds all 55 permissions and may grant all of them. Only a super admin manages other super admins, roles, direct grants (with "can grant"), password resets, reopening a closed day and settings. At least one active super admin must remain. Invisible to everyone else (see [Super admin visibility](#super-admin-visibility)). |
 | `STAFF` | Office employee (registrar, cashier, manager …). Has **no** access by itself: permissions come from one custom role plus optional direct grants. |
 | `DOCTOR` | Doctor cabinet (own profile, own queue, availability). Can *also* get a role and grants (for example report access). The ownership checks (own queue, own patients) are skipped when the doctor holds `PATIENTS_VIEW` (patients) or `APPOINTMENTS_VIEW` / `APPOINTMENTS_MANAGE` (queue). |
 | `KIOSK` | Touchscreen device. Never has permissions and cannot be given a role or grants. |
@@ -33,7 +32,7 @@ Role names are unique case-insensitively. Presets are created by the `RolesPermi
 
 | Preset | Permissions |
 |---|---|
-| **Administrator** | all 27 |
+| **Administrator** | all except `PAYMENT_VALIDITY_SET`, `PAYMENTS_BACKDATE`, `DAY_REOPEN` and `QUEUE_RESTORE`, which a super admin gives separately |
 | **Registrator** | `PAYMENTS_VIEW`, `PAYMENTS_CREATE`, `PATIENTS_VIEW`, `PATIENTS_CREATE`, `PATIENTS_NAME_EDIT`, `APPOINTMENTS_VIEW`, `APPOINTMENTS_MANAGE`, `SERVICES_VIEW`, `DOCTORS_VIEW`, `CONTRACTS_VIEW`, `GUARANTEE_LETTERS_VIEW` |
 
 **Effective permissions** of an account: `SUPER_ADMIN` → all; `KIOSK` → none; `STAFF`/`DOCTOR` → role permissions ∪ direct grants.
@@ -42,8 +41,7 @@ Role names are unique case-insensitively. Presets are created by the `RolesPermi
 
 ## Permission catalog
 
-The 27 codes live in code (`backend/src/common/permissions/permissions.catalog.ts`); the database stores them as `varchar` and every read is filtered through the catalog. The frontend reads the catalog (with uz/ru labels) from `GET /permissions/catalog`.
-The 31 codes live in code (`backend/src/common/permissions/permissions.catalog.ts`); the database stores them as `varchar` and every read is filtered through the catalog. The frontend reads the catalog (with uz/ru labels) from `GET /permissions/catalog`.
+The 55 codes live in code (`backend/src/common/permissions/permissions.catalog.ts`); the database stores them as `varchar` and every read is filtered through the catalog. The frontend reads the catalog (with uz/ru labels) from `GET /permissions/catalog`.
 
 | Section | Code | Meaning |
 |---|---|---|
