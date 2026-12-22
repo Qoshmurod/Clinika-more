@@ -8,7 +8,7 @@ const auth = useAuthStore()
 const toast = useToast()
 
 const KINDS: SampleObjectKind[] = ['WATER', 'FOOD', 'AIR', 'SWAB', 'STERILITY', 'OTHER']
-const canManage = computed(() => auth.can('LAB_TESTS_MANAGE'))
+const canManage = computed(() => auth.canShared('LAB_TESTS_MANAGE'))
 const sets = ref<RequirementSetView[] | null>(null)
 const load = async () => {
   sets.value = await api.get<RequirementSetView[]>('/requirement-sets')

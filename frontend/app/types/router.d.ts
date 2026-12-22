@@ -13,6 +13,8 @@ declare module '#app' {
     /** Page reachable without authentication. */
     public?: boolean
     /** i18n key for the page title (document title + navbar). */
+    /** The page works inside one branch: BranchGate asks for it while all branches are shown. */
+    branchRequired?: boolean
     titleKey?: string
   }
 }

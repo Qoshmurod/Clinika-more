@@ -8,6 +8,7 @@ definePageMeta({ permissions: ['DOCTORS_VIEW'], titleKey: 'nav.doctors' })
 
 const { t } = useI18n()
 const auth = useAuthStore()
+const branches = useBranchStore()
 const api = useApi()
 const toast = useToast()
 const lookups = useLookupOptions()
@@ -119,6 +120,7 @@ function workDays(d: Doctor) {
           <div class="min-w-0 flex-1">
             <p class="truncate font-semibold text-highlighted">{{ doctorName(d) }}</p>
             <p class="truncate text-sm text-muted">{{ d.specialty }}</p>
+            <p v-if="branches.isAll" class="truncate text-xs text-dimmed">{{ branches.nameOf(d.branchId) }}</p>
           </div>
           <div class="text-center">
             <p class="text-[10px] uppercase tracking-wide text-dimmed">{{ t('doctor.room') }}</p>

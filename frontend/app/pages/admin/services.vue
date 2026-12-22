@@ -166,7 +166,7 @@ async function showHistory(s: Service) {
       </template>
       <template #actions>
         <ExportMenu type="services" :query="list.query.value" />
-        <UButton v-if="auth.can('SERVICES_MANAGE')" icon="i-lucide-plus" :label="t('services.create')" @click="openForm(null)" />
+        <UButton v-if="auth.canShared('SERVICES_MANAGE')" icon="i-lucide-plus" :label="t('services.create')" @click="openForm(null)" />
       </template>
     </ListToolbar>
     <DataTable
@@ -204,9 +204,9 @@ async function showHistory(s: Service) {
           <UTooltip v-if="auth.can('SERVICES_MANAGE')" :text="t('services.priceHistory')">
             <UButton color="neutral" variant="ghost" icon="i-lucide-history" :aria-label="t('services.priceHistory')" @click="showHistory(row.original)" />
           </UTooltip>
-          <UButton v-if="auth.can('SERVICES_MANAGE')" color="neutral" variant="ghost" icon="i-lucide-pencil" :aria-label="t('common.edit')" @click="openForm(row.original)" />
-          <UButton v-if="auth.can('SERVICES_MANAGE') && row.original.isActive" color="error" variant="ghost" icon="i-lucide-power" :aria-label="t('common.deactivate')" @click="deactivate(row.original)" />
-          <UButton v-else-if="auth.can('SERVICES_MANAGE')" color="success" variant="ghost" icon="i-lucide-power" :aria-label="t('common.activate')" @click="activate(row.original)" />
+          <UButton v-if="auth.canShared('SERVICES_MANAGE')" color="neutral" variant="ghost" icon="i-lucide-pencil" :aria-label="t('common.edit')" @click="openForm(row.original)" />
+          <UButton v-if="auth.canShared('SERVICES_MANAGE') && row.original.isActive" color="error" variant="ghost" icon="i-lucide-power" :aria-label="t('common.deactivate')" @click="deactivate(row.original)" />
+          <UButton v-else-if="auth.canShared('SERVICES_MANAGE')" color="success" variant="ghost" icon="i-lucide-power" :aria-label="t('common.activate')" @click="activate(row.original)" />
         </div>
       </template>
     </DataTable>

@@ -1,11 +1,12 @@
 import type { NavigationMenuItem } from '@nuxt/ui'
+import type { RouteLocationRaw } from 'vue-router'
 
 interface NavEntry {
   key: string
   /** i18n key (literal so scripts/check-i18n.mjs sees it). */
   label: string
   icon: string
-  to: string
+  to: RouteLocationRaw
   show: () => boolean
   exact?: boolean
   external?: boolean
@@ -14,6 +15,7 @@ interface NavEntry {
 /** Permission-based sidebar (spec §12). Groups are separated by a divider; empty groups are dropped. */
 export function useNavMenu(onSelect?: () => void) {
   const auth = useAuthStore()
+  const displayLink = useDisplayLink()
   const { t } = useI18n()
 
   const groups = (): NavEntry[][] => [
@@ -81,15 +83,16 @@ export function useNavMenu(onSelect?: () => void) {
       { key: 'loginHistory', label: 'nav.loginHistory', icon: 'i-lucide-log-in', to: '/admin/login-history', show: () => auth.can('STAFF_VIEW') },
     ],
     [
+      { key: 'branches', label: 'nav.branches', icon: 'i-lucide-hospital', to: '/admin/branches', show: () => auth.isSuperAdmin },
       { key: 'roles', label: 'nav.roles', icon: 'i-lucide-shield-user', to: '/admin/roles', show: () => auth.isSuperAdmin },
       // a delegate (non-empty `grantable`) may also open it
       { key: 'permissions', label: 'nav.permissions', icon: 'i-lucide-key-round', to: '/admin/permissions', show: () => auth.isSuperAdmin || auth.grantable.length > 0 },
-      { key: 'website', label: 'nav.website', icon: 'i-lucide-globe', to: '/admin/website', show: () => auth.can('WEBSITE_MANAGE', 'WEBSITE_SETTINGS') },
+      { key: 'website', label: 'nav.website', icon: 'i-lucide-globe', to: '/admin/website', show: () => auth.canShared('WEBSITE_MANAGE', 'WEBSITE_SETTINGS') },
       { key: 'settings', label: 'nav.settings', icon: 'i-lucide-settings', to: '/admin/settings', show: () => auth.isSuperAdmin },
     ],
     [
       { key: 'profile', label: 'nav.profile', icon: 'i-lucide-user-round', to: '/profile', show: () => !!auth.user },
-      { key: 'display', label: 'nav.display', icon: 'i-lucide-monitor', to: '/display', external: true, show: () => auth.role !== 'KIOSK' },
+      { key: 'display', label: 'nav.display', icon: 'i-lucide-monitor', to: displayLink.value, external: true, show: () => auth.role !== 'KIOSK' },
     ],
   ]
 

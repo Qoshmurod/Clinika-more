@@ -35,7 +35,8 @@
     "laboratory": "Laboratuvar",
     "equipment": "Cihazlar",
     "feedback": "Hasta puanları",
-    "servicePackages": "Hizmet paketleri"
+    "servicePackages": "Hizmet paketleri",
+    "branches": "Şubeler"
   },
   "common": {
     "search": "Ara",
@@ -144,7 +145,10 @@
     "address": "Adres",
     "profession": "Meslek",
     "passport": "Pasaport / Kimlik",
-    "passportPlaceholder": "AA1234567 veya PINFL"
+    "passportPlaceholder": "AA1234567 veya PINFL",
+    "region": "Bölge",
+    "district": "İlçe / şehir",
+    "districtFirstRegion": "Önce bölgeyi seçin"
   },
   "avatar": {
     "upload": "Fotoğraf yükle",
@@ -193,7 +197,15 @@
     "UPDATE_AGENT_MISSING": "Güncelleme aracısı kurulu değil — sunucuda deploy/install.sh çalıştırın",
     "REAGENT_NAME_TAKEN": "Bu adla bir reaktif zaten var",
     "REAGENT_INACTIVE": "Reaktif pasif: önce etkinleştirin",
-    "MONTH_IN_FUTURE": "Bu ay henüz başlamadı"
+    "MONTH_IN_FUTURE": "Bu ay henüz başlamadı",
+    "BRANCH_REQUIRED": "Önce bir şube seçin",
+    "BRANCH_FORBIDDEN": "Bu şubede çalışma yetkiniz yok",
+    "BRANCH_INACTIVE": "Şube kapalı",
+    "BRANCH_UNKNOWN": "Şube bulunamadı",
+    "BRANCH_MISMATCH": "Veri başka bir şubeye ait",
+    "BRANCH_EXISTS": "Bu kod veya ada sahip bir şube zaten var",
+    "HEAD_OFFICE_ONLY": "Tüm şubeler için ortaktır: yalnızca merkez ofis değiştirebilir",
+    "DOCTOR_BRANCH_FIXED": "Doktor başka bir şubeye taşınamaz: orada ayrı bir hesap oluşturun"
   },
   "errorPage": {
     "notFound": "Sayfa bulunamadı",
@@ -2311,5 +2323,34 @@
     "notFoundHint": "QR kod hatalı veya protokol geri alınmış",
     "number": "Protokol numarası",
     "privacy": "Numarayı, kuruluşu ve numuneyi kâğıttakiyle karşılaştırın. Sonuçlar bu sayfada gösterilmez."
+  },
+  "branches": {
+    "branch": "Şube",
+    "all": "Tüm şubeler",
+    "headOffice": "Merkez ofis",
+    "subtitle": "Klinik şubeleri: adres, telefon ve durum",
+    "name": "Şube adı",
+    "code": "Kod",
+    "codeHint": "örneğin SAM-1",
+    "codeRule": "1–20 karakter: Latin harfleri, rakam ve \"-\"",
+    "staffCount": "Çalışanlar",
+    "main": "Ana",
+    "open": "Açık",
+    "closed": "Kapalı",
+    "create": "Yeni şube",
+    "edit": "Şubeyi düzenle",
+    "close": "Şubeyi kapat",
+    "closeTitle": "\"{name}\" şubesi kapatılsın mı?",
+    "closeDescription": "Şube çalışanları giriş yapamaz. Hastalar, ödemeler ve raporlar saklanır; şube yeniden açılabilir.",
+    "created": "Şube oluşturuldu",
+    "updated": "Şube güncellendi",
+    "chooseTitle": "Şube seçin",
+    "chooseDescription": "Bu bölüm tek bir şube içinde çalışır",
+    "doctorFixed": "Doktorun şubesi değişmez",
+    "screenTitle": "Bu ekran hangi şubenin?",
+    "screenHint": "Şube kodunu girin, örneğin SAM-1",
+    "revenueByBranch": "Şubelere göre gelir",
+    "newPatients": "Yeni hastalar",
+    "visitsCompleted": "Tamamlanan muayeneler"
   }
 }

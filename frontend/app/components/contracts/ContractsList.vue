@@ -30,9 +30,11 @@ const statusTab = computed({
   },
 })
 
+const branchColumn = useBranchColumn()
 const columns = computed<TableColumn<PatientContractListItem>[]>(() => [
   { accessorKey: 'contractNumber', header: sortHeader(t('contracts.number'), 'contractNumber') },
   { id: 'patient', header: t('contracts.patient') },
+  ...branchColumn<PatientContractListItem>(),
   { id: 'units', header: t('contracts.used') },
   { accessorKey: 'totalAmount', header: sortHeader(t('common.total'), 'totalAmount') },
   { accessorKey: 'paidAmount', header: t('payments.paid') },

@@ -44,6 +44,8 @@ const shiftDate = (day: string, days: number): string => {
 };
 
 export interface QueueBoard {
+  /** Whose queue it is: a screen ignores the realtime events of other branches. */
+  branch?: { id: string; code: string; name: string };
   current: {
     ticketNumber: string;
     roomNumber: string | null;
@@ -156,7 +158,8 @@ export class QueuesService {
         ? new NotFoundException({ code: ERROR_CODES.BRANCH_UNKNOWN, message: 'Unknown or closed branch' })
         : new BadRequestException({ code: ERROR_CODES.BRANCH_REQUIRED, message: 'Add the branch code to the address of the screen' });
     }
-    return runInBranch(branch.id, () => this.board(query));
+    const board = await runInBranch(branch.id, () => this.board(query));
+    return { ...board, branch: { id: branch.id, code: branch.code, name: branch.name } };
   }
 
   async board(query: BoardQueryDto): Promise<QueueBoard> {

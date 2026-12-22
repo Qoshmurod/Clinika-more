@@ -21,7 +21,7 @@ const { warning: idleWarning, secondsLeft: idleSeconds, stay: idleStay, logoutNo
 <template>
   <div class="fixed inset-0 flex flex-col">
     <ContactPanel v-if="settingsStore.contactPanel" :panel="settingsStore.contactPanel" />
-    <UpdateBanner v-if="auth.can('SYSTEM_UPDATE')" />
+    <UpdateBanner v-if="auth.canShared('SYSTEM_UPDATE')" />
     <UDashboardGroup class="relative! inset-auto! min-h-0 flex-1" unit="rem" storage="local" storage-key="shifoxona-dashboard">
     <UDashboardSidebar
       id="main"
@@ -42,6 +42,7 @@ const { warning: idleWarning, secondsLeft: idleSeconds, stay: idleStay, logoutNo
       </template>
 
       <template #default="{ collapsed: isCollapsed }">
+        <BranchSwitcher :collapsed="isCollapsed" />
         <nav :aria-label="t('nav.main')" class="flex flex-col gap-1">
           <template v-for="(group, gi) in menu" :key="gi">
             <USeparator v-if="gi > 0" class="my-1.5" />
@@ -55,7 +56,7 @@ const { warning: idleWarning, secondsLeft: idleSeconds, stay: idleStay, logoutNo
       </template>
     </UDashboardSidebar>
 
-    <slot />
+    <BranchGate><slot /></BranchGate>
     </UDashboardGroup>
     <UModal :open="idleWarning" :dismissible="false" :title="t('idle.title')" :description="t('idle.description', { s: idleSeconds })">
       <template #footer>

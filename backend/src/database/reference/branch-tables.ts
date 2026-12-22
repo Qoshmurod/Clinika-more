@@ -1,6 +1,6 @@
 /**
  * Which tables belong to one branch. The single source of truth for the migration and for the schema test
- * (test/smoke/branches.mjs): a new table must be added either here or to NETWORK_TABLES, otherwise the test fails.
+ * (test/smoke/branches.smoke.mjs): a new table must be added either here or to NETWORK_TABLES, otherwise the test fails.
  */
 export interface BranchTable {
   table: string;

@@ -142,6 +142,7 @@ i18n/locales/uz.json · uz-cyrl.json (uz.json dan generatsiya) · ru.json · en.
 | Default parol | `NODE_ENV=production`da seed qilingan akkauntlar `mustChangePassword=true` — parol almashtirilmaguncha API bloklanadi |
 | Token o‘g‘irlash | qisqa access token (15 min), refresh rotation + reuse detection, logout/parol almashtirish/deaktivatsiyada revoke |
 | Ruxsatsiz kirish | Global `JwtAuthGuard` (default yopiq, `@Public()` bilan ochiladi) + `RolesGuard`; har so‘rovda user statusi tekshiriladi (bloklangan user darhol chiqariladi). Frontend guard faqat UX uchun |
+| Filiallararo sizib chiqish | PostgreSQL row-level security (`clinika_app` roli); filial aniqlanmagan so‘rovga hech qanday qator qaytmaydi — [branches.md](branches.md) |
 | SQL injection | TypeORM parametrlari; raw SQL'da faqat `$1` parametrlar; `sortBy` whitelist |
 | XSS | Vue avtomatik escaping, `v-html` ishlatilmaydi; Helmet CSP/headers |
 | Katta payload | `BODY_LIMIT`, Base64 rasm: MIME + magic bytes + ≤2 MB tekshiruvi |

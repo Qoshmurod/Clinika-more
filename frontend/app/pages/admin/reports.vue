@@ -19,7 +19,7 @@ import { ApiError } from '~/utils/api-error'
 
 definePageMeta({ permissions: ['REPORTS_DAILY', 'REPORTS_MONTHLY', 'REPORTS_YEARLY'], titleKey: 'nav.reports' })
 
-type Tab = 'payments' | 'services' | 'doctors' | 'departments' | 'compare' | 'queues' | 'patients'
+type Tab = 'payments' | 'services' | 'doctors' | 'departments' | 'compare' | 'branches' | 'queues' | 'patients'
 
 const { t } = useI18n()
 const api = useApi()
@@ -34,8 +34,13 @@ const { formatDate, formatDateTime, startOfMonth, isoDate, age } = useDate()
 const auth = useAuthStore()
 // The month comparison needs the monthly report permission (the endpoint checks it too)
 const canCompare = computed(() => auth.can('REPORTS_MONTHLY'))
+// Side by side comparison of the branches: head office only, and only when there is something to compare
+const branchStore = useBranchStore()
+const canBranches = computed(() => auth.isHeadOffice && branchStore.isNetwork)
 const TABS = computed<Tab[]>(() =>
-  ['payments', 'services', 'doctors', 'departments', 'compare', 'queues', 'patients'].filter((v) => v !== 'compare' || canCompare.value) as Tab[],
+  ['payments', 'services', 'doctors', 'departments', 'compare', 'branches', 'queues', 'patients'].filter(
+    (v) => (v !== 'compare' || canCompare.value) && (v !== 'branches' || canBranches.value),
+  ) as Tab[],
 )
 const initialTab = TABS.value.includes(route.query.tab as Tab) ? (route.query.tab as Tab) : 'payments'
 const tab = ref<Tab>(initialTab)
@@ -46,6 +51,7 @@ const tabItems = computed(() =>
     { value: 'doctors', label: t('reports.tabs.doctors'), icon: 'i-lucide-stethoscope' },
     { value: 'departments', label: t('reports.tabs.departments'), icon: 'i-lucide-building-2' },
     { value: 'compare', label: t('reports.tabs.compare'), icon: 'i-lucide-git-compare-arrows' },
+    { value: 'branches', label: t('nav.branches'), icon: 'i-lucide-hospital' },
     { value: 'queues', label: t('reports.tabs.queues'), icon: 'i-lucide-list-ordered' },
     { value: 'patients', label: t('reports.tabs.patients'), icon: 'i-lucide-users' },
   ].filter((i) => TABS.value.includes(i.value as Tab)),
@@ -84,7 +90,7 @@ const query = computed<QueryParams>(() => {
 
 // ReportType has no department export (contract §2) — the export menu is hidden on that tab
 // The month comparison has its own month picker and no export either
-const exportType = computed<ReportType | null>(() => (tab.value === 'departments' || tab.value === 'compare' ? null : tab.value))
+const exportType = computed<ReportType | null>(() => (tab.value === 'departments' || tab.value === 'compare' || tab.value === 'branches' ? null : tab.value))
 
 // ─── Data ───
 const loading = ref(false)
@@ -104,7 +110,7 @@ const patients = ref<Patient[]>([])
 
 async function load() {
   error.value = null
-  if (tab.value === 'compare') return // MonthCompare loads its own data
+  if (tab.value === 'compare' || tab.value === 'branches') return // these tabs load their own data
   loading.value = true
   const q = query.value
   const paged = { ...q, page: page.value, limit: limit.value }
@@ -183,9 +189,11 @@ const servicesOption = computed(() => charts.horizontalBar(services.value.slice(
 const doctorsOption = computed(() => charts.horizontalBar(doctors.value.slice(0, 15).map((d) => ({ name: d.name, value: d.amount })), t('reports.amount'), true))
 const departmentsOption = computed(() => charts.departments(departments.value))
 
+const branchColumn = useBranchColumn()
 const paymentColumns = computed<TableColumn<Payment>[]>(() => [
   { accessorKey: 'createdAt', header: t('common.date') },
   { accessorKey: 'receiptNumber', header: t('payments.receipt') },
+  ...branchColumn<Payment>(),
   { id: 'patient', header: t('payments.patient') },
   { id: 'services', header: t('payments.services') },
   { accessorKey: 'totalAmount', header: t('common.total') },
@@ -217,6 +225,7 @@ const departmentColumns = computed<TableColumn<DepartmentStat>[]>(() => [
 const ticketColumns = computed<TableColumn<QueueTicket>[]>(() => [
   { accessorKey: 'queueDate', header: t('common.date') },
   { accessorKey: 'ticketNumber', header: t('queues.ticket') },
+  ...branchColumn<QueueTicket>(),
   { id: 'patient', header: t('queues.patient') },
   { id: 'doctor', header: t('queues.doctor') },
   { accessorKey: 'status', header: t('common.status') },
@@ -225,6 +234,7 @@ const ticketColumns = computed<TableColumn<QueueTicket>[]>(() => [
 const patientColumns = computed<TableColumn<Patient>[]>(() => [
   { accessorKey: 'patientCode', header: t('patients.code') },
   { id: 'name', header: t('patients.patient') },
+  ...branchColumn<Patient>(),
   { accessorKey: 'phone', header: t('person.phone') },
   { accessorKey: 'birthDate', header: t('person.birthDate') },
   { accessorKey: 'gender', header: t('person.gender') },
@@ -342,6 +352,9 @@ const minutes = (from: string | null, to: string | null) => (from && to ? Math.r
 
     <!-- Month comparison -->
     <MonthCompare v-else-if="tab === 'compare'" />
+
+    <!-- Branches -->
+    <BranchCompare v-else-if="tab === 'branches'" :date-from="filters.dateFrom" :date-to="filters.dateTo" />
 
     <!-- Queues -->
     <div v-else-if="tab === 'queues'" class="space-y-6">

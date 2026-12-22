@@ -35,7 +35,8 @@
     "laboratory": "Laboratoriya",
     "equipment": "Uskunalar",
     "feedback": "Bemor baholari",
-    "servicePackages": "Xizmat paketlari"
+    "servicePackages": "Xizmat paketlari",
+    "branches": "Filiallar"
   },
   "common": {
     "search": "Qidirish",
@@ -144,7 +145,10 @@
     "address": "Manzil",
     "profession": "Kasbi / sohasi",
     "passport": "Pasport / ID",
-    "passportPlaceholder": "AA1234567 yoki JSHSHIR"
+    "passportPlaceholder": "AA1234567 yoki JSHSHIR",
+    "region": "Viloyat",
+    "district": "Tuman / shahar",
+    "districtFirstRegion": "Avval viloyatni tanlang"
   },
   "avatar": {
     "upload": "Rasm yuklash",
@@ -193,7 +197,15 @@
     "UPDATE_AGENT_MISSING": "Yangilash agenti o‘rnatilmagan — serverda deploy/install.sh ni ishga tushiring",
     "REAGENT_NAME_TAKEN": "Bunday nomli reagent allaqachon bor",
     "REAGENT_INACTIVE": "Reagent nofaol: avval uni faollashtiring",
-    "MONTH_IN_FUTURE": "Bu oy hali boshlanmagan"
+    "MONTH_IN_FUTURE": "Bu oy hali boshlanmagan",
+    "BRANCH_REQUIRED": "Avval filialni tanlang",
+    "BRANCH_FORBIDDEN": "Bu filialda ishlashga ruxsat yo‘q",
+    "BRANCH_INACTIVE": "Filial yopilgan",
+    "BRANCH_UNKNOWN": "Bunday filial topilmadi",
+    "BRANCH_MISMATCH": "Ma’lumot boshqa filialga tegishli",
+    "BRANCH_EXISTS": "Bunday kod yoki nomli filial allaqachon bor",
+    "HEAD_OFFICE_ONLY": "Bu barcha filiallar uchun umumiy — faqat bosh ofis o‘zgartira oladi",
+    "DOCTOR_BRANCH_FIXED": "Shifokorni boshqa filialga o‘tkazib bo‘lmaydi — yangi filialda alohida hisob oching"
   },
   "errorPage": {
     "notFound": "Sahifa topilmadi",
@@ -2311,5 +2323,34 @@
     "notFoundHint": "QR kod noto‘g‘ri yoki bayonnoma bekor qilingan",
     "number": "Bayonnoma raqami",
     "privacy": "Raqam, tashkilot va namunani qog‘ozdagi bilan solishtiring. Natijalar bu sahifada ko‘rsatilmaydi."
+  },
+  "branches": {
+    "branch": "Filial",
+    "all": "Barcha filiallar",
+    "headOffice": "Bosh ofis",
+    "subtitle": "Klinika filiallari: manzil, telefon va holati",
+    "name": "Filial nomi",
+    "code": "Kod",
+    "codeHint": "masalan, SAM-1",
+    "codeRule": "1–20 belgi: lotin harflari, raqam va «-»",
+    "staffCount": "Xodimlar",
+    "main": "Asosiy",
+    "open": "Ishlayapti",
+    "closed": "Yopilgan",
+    "create": "Yangi filial",
+    "edit": "Filialni tahrirlash",
+    "close": "Filialni yopish",
+    "closeTitle": "«{name}» filiali yopilsinmi?",
+    "closeDescription": "Filial xodimlari tizimga kira olmaydi. Bemorlar, to‘lovlar va hisobotlar saqlanadi, filialni keyin qayta ochish mumkin.",
+    "created": "Filial yaratildi",
+    "updated": "Filial yangilandi",
+    "chooseTitle": "Filialni tanlang",
+    "chooseDescription": "Bu bo‘lim bitta filial ichida ishlaydi",
+    "doctorFixed": "Shifokorning filiali o‘zgarmaydi",
+    "screenTitle": "Qaysi filial ekrani?",
+    "screenHint": "Filial kodini kiriting, masalan SAM-1",
+    "revenueByBranch": "Filiallar bo‘yicha tushum",
+    "newPatients": "Yangi bemorlar",
+    "visitsCompleted": "Yakunlangan qabullar"
   }
 }

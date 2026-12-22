@@ -18,7 +18,7 @@ import { PAYMENT_METHODS } from '~/types/api'
 import { MAX_CHECKOUT_ITEMS } from '~/utils/constants'
 import { emptyPerson, stateToPayload, validatePerson } from '~/utils/person'
 
-definePageMeta({ permissions: ['PAYMENTS_CREATE'], titleKey: 'nav.newRegistration' })
+definePageMeta({ permissions: ['PAYMENTS_CREATE'], branchRequired: true, titleKey: 'nav.newRegistration' })
 
 const { t, locale } = useI18n()
 const api = useApi()
@@ -428,7 +428,7 @@ async function submit() {
     patient:
       patientMode.value === 'new'
         ? (() => {
-            const p = stateToPayload(newPatient.value, { profession: true, passport: true })
+            const p = stateToPayload(newPatient.value, { profession: true, passport: true, region: true })
             return { ...p, phone: p.phone ?? '' }
           })()
         : undefined,
@@ -606,7 +606,7 @@ function nextPatient() {
               <p v-else-if="patientSearch.trim().length >= 2 && !searching" class="text-sm text-muted">{{ t('patients.notFound') }}</p>
             </div>
             <UForm v-else :state="newPatient" :validate="patientFormValidate" :validate-on="['blur']">
-              <PersonFields v-model="newPatient" show-passport show-profession phone-required />
+              <PersonFields v-model="newPatient" show-passport show-profession show-region phone-required />
             </UForm>
           </UCard>
         </template>

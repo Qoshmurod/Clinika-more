@@ -63,6 +63,10 @@ The refresh token is never in a response body: login, verify and refresh set it 
 
 If the user has `mustChangePassword = true`, every endpoint except `GET /auth/me`, `POST /auth/change-password`, `POST /auth/logout`, `POST /auth/refresh` returns `403` with code `PASSWORD_CHANGE_REQUIRED`.
 
+### 1.4a Branch — `X-Branch-Id`
+
+Details: [branches.md](branches.md). Head office accounts (`branchId = null`) send the id of the branch they work in, or `all`. Without the header: the only open branch, or `all` when there are several. Employees of a branch send nothing (their own id is accepted). In the `all` scope requests that change branch data return `400 BRANCH_REQUIRED`. Records of a branch carry `branchId`.
+
 ### 1.5 Business error codes
 
 Returned as `error.code`; the frontend maps them to i18n. Extra data sits in `error.details`.
@@ -80,6 +84,14 @@ Returned as `error.code`; the frontend maps them to i18n. Extra data sits in `er
 | `FILE_TOO_COMPLEX` | 400 | Uploaded table is too large or too heavy to read safely (more than 200 columns, 1 000 000 cells, over-long fields, memory/time limit of the parser, zip bomb) |
 | `PARSER_BUSY` | 503 | Too many table files are being read right now (2 in parallel, 4 waiting); retry shortly |
 | `UPDATE_AGENT_MISSING` | 409 | `POST /system/update` while the host update agent never published a status (not installed / dev machine) |
+| `BRANCH_REQUIRED` | 400 | The action works inside one branch and none is chosen |
+| `BRANCH_UNKNOWN` | 400 / 404 | `X-Branch-Id` (400) or the queue screen's `branch` (404) names no open branch |
+| `BRANCH_FORBIDDEN` | 403 | A branch employee asked for another branch |
+| `BRANCH_INACTIVE` | 403 | The branch is closed |
+| `BRANCH_MISMATCH` | 409 | The records belong to different branches |
+| `BRANCH_EXISTS` | 409 | The branch code or name is taken |
+| `HEAD_OFFICE_ONLY` | 403 | A branch employee tried to change something shared by all branches |
+| `DOCTOR_BRANCH_FIXED` | 409 | An account with a doctor profile cannot move to another branch |
 | `NO_UPDATE` | 409 | `POST /system/update` while no newer version is available |
 | `UPDATE_STATE_UNWRITABLE` | 409 | The "update now" request file could not be written (folder permissions) |
 
@@ -375,6 +387,16 @@ Access column: who may call it — permission codes (any one of the listed is en
 | DELETE | `/users/:id` | STAFF_MANAGE | soft-deactivate (status=INACTIVE, revokes tokens). Cannot delete self. | `{ ok: true }` |
 | GET | `/users/:id/login-history` | STAFF_VIEW | list params | `LoginHistory[]` — 404 for a super admin account when the caller is not a super admin |
 
+Users have `branchId` (null = head office); create and update accept it. Only a super admin places people in the head office, `DOCTOR` and `KIOSK` always need a branch, and a branch employee can only use their own.
+
+### 4.3a Branches and regions — `/branches`, `/geo`
+
+| GET | `/branches` | any account | | `Branch[]` the caller may work in |
+| GET | `/branches/manage` | SUPER_ADMIN | | `Branch[]` with `staffCount` |
+| POST | `/branches` | SUPER_ADMIN | `code`, `name`, `regionId?`, `districtId?`, `address?`, `phone?` | `Branch` |
+| PATCH | `/branches/:id` | SUPER_ADMIN | partial + `isActive?` (the main branch cannot be closed) | `Branch` |
+| GET | `/geo/regions` | any account | | regions of Uzbekistan with their districts and cities (`units`) |
+
 ### 4.4 Doctors — `/doctors`
 
 | GET | `/doctors` | DOCTORS_VIEW or PAYMENTS_CREATE or APPOINTMENTS_VIEW | list + `serviceId?`, `departmentId?`, `available?=true` ; includes `user`, `services` | `Doctor[]` |
@@ -408,7 +430,7 @@ Access column: who may call it — permission codes (any one of the listed is en
 | GET | `/patients/:id` | PATIENTS_VIEW or DOCTOR (own queue) | | `Patient` |
 | GET | `/patients/:id/history` | PATIENTS_VIEW or DOCTOR (own queue) | | `{ payments: Payment[], tickets: QueueTicket[], visits: Visit[] }` — `payments` is empty without PAYMENTS_VIEW and limited to the caller's payment departments |
 | GET | `/patients/check-duplicates` | PATIENTS_VIEW | `phone?`, `firstName?`, `lastName?`, `birthDate?`, `passport?` | `Patient[]` |
-| POST | `/patients` | PATIENTS_CREATE | Patient fields (firstName, lastName required; phone required) | `Patient` |
+| POST | `/patients` | PATIENTS_CREATE | Patient fields (firstName, lastName required; phone required; `regionId?`, `districtId?` from `/geo/regions`) | `Patient` |
 | PATCH | `/patients/:id` | PATIENTS_NAME_EDIT | partial | `Patient` |
 | DELETE | `/patients/:id` | PATIENTS_DELETE | only a patient without history; the organization-contract list rows go with the patient. Audit `DELETE` | `{ ok: true }` — `409 PATIENT_HAS_HISTORY` if the patient has a payment (deleted ones too), ticket, visit or package contract |
 | POST | `/patients/import?dryRun=true\|false` | PATIENTS_IMPORT | `multipart/form-data`, field `file`: `.xlsx`, `.xls` or `.csv`, ≤ 15 MB, ≤ 5 000 rows. `dryRun` defaults to `true` (preview only, nothing is written); `dryRun=false` writes all new patients in one transaction (audit `IMPORT`) | `PatientImportResult` (HTTP 200) |
@@ -511,7 +533,7 @@ Rules (violations → `409 PAYMENT_NOT_EDITABLE` with `details.reason`): not del
 
 | GET | `/queues` | APPOINTMENTS_VIEW or APPOINTMENTS_MANAGE or DOCTOR (own tickets) | list + `status?` (comma separated), `date?` (default today), `doctorId?`, `departmentId?` ; sortBy `createdAt,sequence` | `QueueTicket[]` |
 | GET | `/queues/my` | DOCTOR | `date?` — today's tickets for this doctor, ordered: CALLED/IN_PROGRESS first, then WAITING by sequence, then others | `QueueTicket[]` (with patient) |
-| GET | `/queues/board` | **public** | `departmentId?` | `QueueBoard` (no personal data) |
+| GET | `/queues/board` | **public** | `branch` (code; optional with one open branch), `departmentId?` | `QueueBoard` (no personal data) with `branch: { id, code, name }` |
 | GET | `/queues/:id` | APPOINTMENTS_VIEW or APPOINTMENTS_MANAGE or DOCTOR (own) | | `QueueTicket` |
 | POST | `/queues/:id/call` | APPOINTMENTS_MANAGE or DOCTOR (own) | – WAITING/SKIPPED/CALLED(re-call) → CALLED; sets calledAt, calledCount++, roomNumber from doctor | `QueueTicket` ; WS `queue:called` |
 | POST | `/queues/:id/start` | DOCTOR (own ticket) or SUPER_ADMIN — not APPOINTMENTS_MANAGE | CALLED → IN_PROGRESS; creates `Visit` | `QueueTicket` |
@@ -541,6 +563,7 @@ interface QueueBoard {
 | GET | `/reports/doctors` | any REPORTS_* | `dateFrom?`, `dateTo?` | `DoctorStat[]` |
 | GET | `/reports/departments` | any REPORTS_* | `dateFrom?`, `dateTo?` | `DepartmentStat[]` |
 | GET | `/reports/month-compare` | REPORTS_MONTHLY | `month?` (`YYYY-MM`, default the current month) | `MonthComparison` — `400 MONTH_IN_FUTURE` |
+| GET | `/reports/branches` | any REPORTS_*, head office | `dateFrom?`, `dateTo?` | revenue, new patients and completed visits per branch |
 | GET | `/reports/queues` | any REPORTS_* | `dateFrom?`, `dateTo?`, `doctorId?`, `departmentId?`, `status?` | `{ items: QueueTicket[], summary: Record<QueueStatus, number> & { avgWaitMinutes: number | null; avgServiceMinutes: number | null } }` paginated |
 | GET | `/reports/export/:type` | REPORTS_EXPORT (`audit`: SUPER_ADMIN only; + STAFF_VIEW / PATIENTS_VIEW for `login-history` / `patients`) | `format=xlsx|pdf`, `lang=uz|uz-cyrl|ru|en|tr` (default: `Accept-Language` → uz) + the filters of that report (`type`: ReportType) | file |
 
@@ -903,8 +926,9 @@ interface UpdateState {
 
 ## 5. Real-time (Socket.IO)
 
-Connect: `io(API_ORIGIN + '/realtime', { path: '/socket.io', auth: { token?: accessToken } })`.
-Without a token the socket joins only the `board` room. With a valid token it auto-joins rooms: `user:<userId>`, `doctor:<doctorId>` for doctors and one `perm:<CODE>` room per effective permission (super admin: all 27). Rooms are fixed at connect time — a permission change reaches the socket after it reconnects.
+Connect: `io(API_ORIGIN + '/realtime', { path: '/socket.io', auth: { token?: accessToken, branch?: code } })`.
+Rooms are per branch: `board` and `perm:<CODE>` below stand for `board:<branchId>` and `perm:<CODE>:<branchId>` (head office: `perm:<CODE>:all`), and every payload also has `branchId`.
+Without a token the socket joins only the `board` room of `branch`. With a valid token it auto-joins rooms: `user:<userId>`, `doctor:<doctorId>` for doctors and one `perm:<CODE>` room per effective permission (super admin: all 27). Rooms are fixed at connect time — a permission change reaches the socket after it reconnects.
 
 Server → client events:
 

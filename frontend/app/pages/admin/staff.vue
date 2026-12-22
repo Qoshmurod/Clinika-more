@@ -15,6 +15,7 @@ const labels = useLabels()
 const { confirm } = useConfirm()
 const { formatDateTime } = useDate()
 const lookups = useLookupOptions()
+const branches = useBranchStore()
 
 const list = usePaginatedList<User, { role: string | undefined; status: string | undefined }>('/users', {
   filters: { role: undefined, status: undefined },
@@ -48,6 +49,7 @@ const columns = computed<TableColumn<User>[]>(() => [
   { id: 'name', header: sortHeader(t('staff.employee'), 'lastName') },
   { accessorKey: 'login', header: sortHeader(t('auth.login'), 'login') },
   { accessorKey: 'role', header: sortHeader(t('staff.role'), 'role') },
+  ...(branches.isNetwork ? [{ accessorKey: 'branchId', header: t('branches.branch') }] : []),
   { accessorKey: 'phone', header: t('person.phone') },
   { accessorKey: 'status', header: t('common.status') },
   { accessorKey: 'lastLoginAt', header: t('staff.lastLogin') },
@@ -59,6 +61,7 @@ interface StaffForm {
   login: string
   password: string
   role: Role
+  branchId: string
   roleId: string
   status: UserStatus
   specialty: string
@@ -69,12 +72,21 @@ interface StaffForm {
 }
 /** Select value meaning "no permission role" (Nuxt UI selects cannot use null). */
 const NO_ROLE = '__none__'
+/** Select value meaning "head office" (no branch). */
+const HEAD_OFFICE = '__head_office__'
+/** Only a super admin places people in the head office; doctors and kiosks always work in a branch. */
+const branchItems = computed(() => [
+  ...((auth.isSuperAdmin && form.role === 'STAFF') || form.role === 'SUPER_ADMIN' || form.branchId === HEAD_OFFICE ? [{ value: HEAD_OFFICE, label: t('branches.headOffice') }] : []),
+  ...branches.branches.filter((b) => b.isActive || b.id === editing.value?.branchId).map((b) => ({ value: b.id, label: b.name })),
+])
+/** Branch employees add people to their own branch only, so they do not see the field. */
+const showBranch = computed(() => auth.isHeadOffice && branches.isNetwork && form.role !== 'SUPER_ADMIN')
 const open = ref(false)
 const editing = ref<User | null>(null)
 const saving = ref(false)
 const person = ref<PersonState>(emptyPerson())
 const avatar = ref<string | null>(null)
-const form = reactive<StaffForm>({ login: '', password: '', role: 'STAFF', roleId: NO_ROLE, status: 'ACTIVE', specialty: '', roomNumber: '', serviceIds: [], workSchedule: defaultSchedule(), paymentDepartmentIds: [] })
+const form = reactive<StaffForm>({ login: '', password: '', role: 'STAFF', branchId: '', roleId: NO_ROLE, status: 'ACTIVE', specialty: '', roomNumber: '', serviceIds: [], workSchedule: defaultSchedule(), paymentDepartmentIds: [] })
 const state = computed(() => ({ ...form, ...person.value }))
 
 function openForm(u: User | null) {
@@ -85,6 +97,7 @@ function openForm(u: User | null) {
     login: u?.login ?? '',
     password: '',
     role: u?.role ?? 'STAFF',
+    branchId: u ? (u.branchId ?? HEAD_OFFICE) : (branches.current?.id ?? ''),
     roleId: u?.roleId ?? NO_ROLE,
     status: u?.status ?? 'ACTIVE',
     specialty: u?.doctor?.specialty ?? '',
@@ -115,6 +128,9 @@ function validate(): FormError[] {
     if (!/^[a-zA-Z0-9._-]{4,32}$/.test(form.login)) e.push({ name: 'login', message: t('staff.loginRule') })
     if (form.password.length < 6) e.push({ name: 'password', message: t('staff.passwordRule') })
   }
+  if (showBranch.value && (!form.branchId || (form.role !== 'STAFF' && form.branchId === HEAD_OFFICE))) {
+    e.push({ name: 'branchId', message: t('validation.required') })
+  }
   if (form.role === 'DOCTOR' && !editing.value) {
     if (!form.specialty.trim()) e.push({ name: 'specialty', message: t('validation.required') })
     if (!form.roomNumber.trim()) e.push({ name: 'roomNumber', message: t('validation.required') })
@@ -125,7 +141,7 @@ function validate(): FormError[] {
 async function save() {
   saving.value = true
   try {
-    const base = { ...stateToPayload(person.value, { profession: true }), avatar: avatar.value, role: form.role, status: form.status }
+    const base = { ...stateToPayload(person.value, { profession: true }), avatar: avatar.value, role: form.role, status: form.status, ...(showBranch.value ? { branchId: form.branchId === HEAD_OFFICE ? null : form.branchId } : {}) }
     const deps =
       canSetDeps.value && depsLoaded.value && (form.role === 'STAFF' || form.role === 'DOCTOR') ? { paymentDepartmentIds: form.paymentDepartmentIds } : {}
     // roleId is super-admin-only and only meaningful for STAFF / DOCTOR accounts
@@ -252,6 +268,7 @@ function rowActions(u: User): DropdownMenuItem[][] {
         <StatusBadge kind="role" :value="row.original.role" />
         <p v-if="row.original.roleName" class="mt-0.5 text-xs text-muted">{{ row.original.roleName }}</p>
       </template>
+      <template #branchId-cell="{ row }">{{ row.original.branchId ? branches.nameOf(row.original.branchId) : t('branches.headOffice') }}</template>
       <template #phone-cell="{ row }"><span class="tabular">{{ row.original.phone ?? '—' }}</span></template>
       <template #status-cell="{ row }">
         <StatusBadge kind="user" :value="row.original.status" />
@@ -274,6 +291,9 @@ function rowActions(u: User): DropdownMenuItem[][] {
           <div class="grid gap-4 sm:grid-cols-2">
             <UFormField :label="t('staff.role')" name="role" required :hint="typeLocked ? t('staff.accountTypeLockedHint') : undefined">
               <USelect v-model="form.role" :items="typeOptions" class="w-full" :disabled="(!!editing && editing.role === 'DOCTOR') || typeLocked" />
+            </UFormField>
+            <UFormField v-if="showBranch" :label="t('branches.branch')" name="branchId" required :hint="editing?.role === 'DOCTOR' ? t('branches.doctorFixed') : undefined">
+              <USelect v-model="form.branchId" :items="branchItems" :placeholder="t('common.select')" class="w-full" :disabled="editing?.role === 'DOCTOR'" />
             </UFormField>
             <UFormField v-if="auth.isSuperAdmin && (form.role === 'STAFF' || form.role === 'DOCTOR')" :label="t('staff.permissionRole')" name="roleId" :hint="t('staff.permissionRoleHint')">
               <USelect v-model="form.roleId" :items="roleItems" class="w-full" />

@@ -8,6 +8,7 @@ const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const api = useApi()
+const branches = useBranchStore()
 const auth = useAuthStore()
 const toast = useToast()
 const { confirm } = useConfirm()
@@ -181,6 +182,7 @@ async function onClientsChanged() {
         <template v-if="contract">
           <ContractClientsTable v-if="tab === 'clients'" ref="clientsTable" :contract-id="contract.id" :can-manage="canManage" @changed="onClientsChanged" />
           <PaymentsList v-else-if="tab === 'payments'" :contract-id="contract.id" />
+          <BranchPrompt v-else-if="tab === 'documents' && branches.isAll" />
           <ContractDocuments v-else-if="tab === 'documents'" :contract-id="contract.id" :can-manage="canManage" />
         </template>
         <p v-if="contract && tab === 'clients' && canManage" class="mt-3 text-xs text-muted">{{ t('orgContracts.clientsFileHint') }}</p>

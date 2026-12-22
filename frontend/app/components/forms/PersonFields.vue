@@ -10,12 +10,14 @@ export interface PersonState {
   gender: Gender | undefined
   phone: string
   email: string
+  regionId?: number
+  districtId?: number
   address: string
   profession?: string
   passport?: string
 }
 
-const props = defineProps<{ showProfession?: boolean; showPassport?: boolean; phoneRequired?: boolean }>()
+const props = defineProps<{ showProfession?: boolean; showPassport?: boolean; phoneRequired?: boolean; showRegion?: boolean }>()
 const model = defineModel<PersonState>({ required: true })
 const { t } = useI18n()
 const labels = useLabels()
@@ -54,6 +56,7 @@ function onPhoneBlur() {
     <UFormField v-if="props.showProfession" :label="t('person.profession')" name="profession">
       <UInput v-model="model.profession" class="w-full" />
     </UFormField>
+    <RegionFields v-if="props.showRegion" v-model:region="model.regionId" v-model:district="model.districtId" />
     <UFormField :label="t('person.address')" name="address" class="sm:col-span-2">
       <UTextarea v-model="model.address" :rows="2" class="w-full" autoresize />
     </UFormField>

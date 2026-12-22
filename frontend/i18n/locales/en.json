@@ -35,7 +35,8 @@
     "laboratory": "Laboratory",
     "equipment": "Equipment",
     "feedback": "Patient ratings",
-    "servicePackages": "Service packages"
+    "servicePackages": "Service packages",
+    "branches": "Branches"
   },
   "common": {
     "search": "Search",
@@ -144,7 +145,10 @@
     "address": "Address",
     "profession": "Occupation",
     "passport": "Passport / ID",
-    "passportPlaceholder": "AA1234567 or PINFL"
+    "passportPlaceholder": "AA1234567 or PINFL",
+    "region": "Region",
+    "district": "District / city",
+    "districtFirstRegion": "Choose the region first"
   },
   "avatar": {
     "upload": "Upload photo",
@@ -193,7 +197,15 @@
     "UPDATE_AGENT_MISSING": "The update agent is not installed — run deploy/install.sh on the server",
     "REAGENT_NAME_TAKEN": "A reagent with this name already exists",
     "REAGENT_INACTIVE": "The reagent is inactive: activate it first",
-    "MONTH_IN_FUTURE": "This month has not started yet"
+    "MONTH_IN_FUTURE": "This month has not started yet",
+    "BRANCH_REQUIRED": "Choose a branch first",
+    "BRANCH_FORBIDDEN": "You cannot work in this branch",
+    "BRANCH_INACTIVE": "The branch is closed",
+    "BRANCH_UNKNOWN": "Branch not found",
+    "BRANCH_MISMATCH": "The data belongs to another branch",
+    "BRANCH_EXISTS": "A branch with this code or name already exists",
+    "HEAD_OFFICE_ONLY": "Shared by all branches: only the head office can change it",
+    "DOCTOR_BRANCH_FIXED": "A doctor cannot be moved to another branch: create a separate account there"
   },
   "errorPage": {
     "notFound": "Page not found",
@@ -2311,5 +2323,34 @@
     "notFoundHint": "The QR code is wrong or the protocol was revoked",
     "number": "Protocol number",
     "privacy": "Compare the number, organization and sample with the paper. Results are not shown on this page."
+  },
+  "branches": {
+    "branch": "Branch",
+    "all": "All branches",
+    "headOffice": "Head office",
+    "subtitle": "Clinic branches: address, phone and status",
+    "name": "Branch name",
+    "code": "Code",
+    "codeHint": "e.g. SAM-1",
+    "codeRule": "1–20 characters: Latin letters, digits and \"-\"",
+    "staffCount": "Employees",
+    "main": "Main",
+    "open": "Open",
+    "closed": "Closed",
+    "create": "New branch",
+    "edit": "Edit branch",
+    "close": "Close branch",
+    "closeTitle": "Close the branch \"{name}\"?",
+    "closeDescription": "Its employees will not be able to sign in. Patients, payments and reports are kept, and the branch can be reopened.",
+    "created": "Branch created",
+    "updated": "Branch updated",
+    "chooseTitle": "Choose a branch",
+    "chooseDescription": "This section works inside one branch",
+    "doctorFixed": "A doctor stays in the same branch",
+    "screenTitle": "Which branch is this screen for?",
+    "screenHint": "Enter the branch code, e.g. SAM-1",
+    "revenueByBranch": "Revenue by branch",
+    "newPatients": "New patients",
+    "visitsCompleted": "Completed visits"
   }
 }

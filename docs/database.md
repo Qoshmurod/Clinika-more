@@ -165,6 +165,7 @@ The seed always creates `admin01` (SUPER_ADMIN) and `panel01` (KIOSK) plus the p
 | 12 | `1793000900000-WebsiteVideoQualities` | Website video qualities, processing status / progress |
 | 13 | `1793001100000-WebsiteArticleImages` | Article picture gallery (`images` jsonb) |
 | 14 | `1793002600000-LabResultsTelegram` | `lab_results`, `telegram_chats`, `lab_result_deliveries`; `departments.issues_results` (on for LAB and UZI); `audit_action` value `BOT_ACCESS`; LAB_RESULTS_VIEW / LAB_RESULTS_MANAGE for the Administrator preset |
+| … | `1793004300000-Branches` | `branches`, `geo_regions`, `geo_units`; `branch_id`, trigger and row-level security on every branch table, role `clinika_app` — see [branches.md](branches.md) |
 
 Enum values added by migrations (`TRANSFER`, new audit actions) are never dropped by `down` — PostgreSQL cannot remove an enum value.
 

@@ -3,7 +3,7 @@ import type { TableColumn } from '@nuxt/ui'
 import type { ExpiringLot, Reagent, ReagentMovementType, ReagentSummary } from '~/types/api'
 import { formatQty } from '~/utils/quantity'
 
-definePageMeta({ permissions: ['REAGENTS_VIEW', 'REAGENTS_STOCK', 'REAGENTS_MANAGE'], titleKey: 'nav.reagents' })
+definePageMeta({ permissions: ['REAGENTS_VIEW', 'REAGENTS_STOCK', 'REAGENTS_MANAGE'], branchRequired: true, titleKey: 'nav.reagents' })
 const { t } = useI18n()
 const api = useApi()
 const auth = useAuthStore()

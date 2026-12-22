@@ -116,7 +116,7 @@ async function activate(d: Department) {
         <FilterSelect v-model="list.filters.isActive" :items="activeOptions" icon="i-lucide-toggle-left" />
       </template>
       <template #actions>
-        <UButton v-if="auth.can('SERVICES_MANAGE')" icon="i-lucide-plus" :label="t('departments.create')" @click="openForm(null)" />
+        <UButton v-if="auth.canShared('SERVICES_MANAGE')" icon="i-lucide-plus" :label="t('departments.create')" @click="openForm(null)" />
       </template>
     </ListToolbar>
     <DataTable
@@ -143,9 +143,9 @@ async function activate(d: Department) {
       </template>
       <template #actions-cell="{ row }">
         <div class="flex justify-end gap-1">
-          <UButton v-if="auth.can('SERVICES_MANAGE')" color="neutral" variant="ghost" icon="i-lucide-pencil" :aria-label="t('common.edit')" @click="openForm(row.original)" />
-          <UButton v-if="auth.can('SERVICES_MANAGE') && row.original.isActive" color="error" variant="ghost" icon="i-lucide-power" :aria-label="t('common.deactivate')" @click="deactivate(row.original)" />
-          <UButton v-else-if="auth.can('SERVICES_MANAGE')" color="success" variant="ghost" icon="i-lucide-power" :aria-label="t('common.activate')" @click="activate(row.original)" />
+          <UButton v-if="auth.canShared('SERVICES_MANAGE')" color="neutral" variant="ghost" icon="i-lucide-pencil" :aria-label="t('common.edit')" @click="openForm(row.original)" />
+          <UButton v-if="auth.canShared('SERVICES_MANAGE') && row.original.isActive" color="error" variant="ghost" icon="i-lucide-power" :aria-label="t('common.deactivate')" @click="deactivate(row.original)" />
+          <UButton v-else-if="auth.canShared('SERVICES_MANAGE')" color="success" variant="ghost" icon="i-lucide-power" :aria-label="t('common.activate')" @click="activate(row.original)" />
         </div>
       </template>
     </DataTable>

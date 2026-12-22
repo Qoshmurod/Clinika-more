@@ -38,6 +38,7 @@ Akkaunt turi (`users.role`) xulqni belgilaydi; **nima qila olishi** esa dinamik 
 
 **Imkoniyatlar ro‘yxati:**
 
+- **Filiallar** (`/admin/branches`): har filialning bemorlari, to‘lovlari, navbati va xodimlari alohida (PostgreSQL row-level security); bosh ofis hammasini ko‘radi va solishtiradi. Manzillar O‘zbekistonning 14 hududi, 175 tumani va 31 shahri ro‘yxatidan tanlanadi. Batafsil: [docs/branches.md](docs/branches.md)
 - Kiosk murojaati, bemor qidirish/yaratish, registratura (checkout), real-time navbat, shifokor kabineti, TV ekran, hisobotlar, audit, kirish tarixi
 - **Dinamik rollar va 27 ruxsat**, xodimga to‘g‘ridan-to‘g‘ri ruxsat va uni boshqalarga berish huquqi (delegatsiya — xodim yoki rol darajasida; delegat o‘z doirasidagi rollarni xodimlarga biriktira oladi), super admin
 - **Dinamik rollar va 31 ruxsat**, xodimga to‘g‘ridan-to‘g‘ri ruxsat va uni boshqalarga berish huquqi (delegatsiya — xodim yoki rol darajasida; delegat o‘z doirasidagi rollarni xodimlarga biriktira oladi), super admin
@@ -126,7 +127,7 @@ Birinchi ishga tushishda backend konteyneri ketma-ket: migratsiyalarni qo‘llay
 | API | http://localhost:4000/api/v1 |
 | Swagger | http://localhost:4000/api/docs |
 | Health | http://localhost:4000/api/v1/health |
-| TV navbat ekrani | http://localhost:3000/display |
+| TV navbat ekrani | http://localhost:3000/display (filiallar bir nechta bo‘lsa: `/display?branch=KOD`) |
 | Kiosk | http://localhost:3000/kiosk (panel01) |
 | Shartnomani tekshirish | `http://localhost:3000/verify-contract/<token>` (PDF'dagi QR-koddan ochiladi) |
 
@@ -309,6 +310,7 @@ node test/smoke/cash-stream.smoke.mjs          # TRANSFER, to‘lovni tahrirlash
 node test/smoke/files-stream.smoke.mjs         # tashkilot shartnomalari, kafolat xatlari, bemor import/o‘chirish
 node test/smoke/system-stream.smoke.mjs        # kontakt panel va yangilanish holati (UPDATE_STATE_DIR yo‘q papkaga qaratilgan backend bilan)
 node test/smoke/lab-results.smoke.mjs          # tahlil natijalari: kutayotganlar, yuklash qoidalari, o‘chirish, bot sozlamasi (→ OK (12 scenarios))
+node test/smoke/branches.smoke.mjs             # filiallar: hech bir endpoint boshqa filial ma'lumotini bermaydi (→ OK (15 scenarios))
 node test/smoke/realtime-rooms.mjs             # ruxsatga asoslangan real-time xonalar (manager01 va kiosk)
 
 # frontend

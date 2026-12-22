@@ -20,8 +20,8 @@ onMounted(async () => {
 })
 
 // News and texts need WEBSITE_MANAGE, the settings tab WEBSITE_SETTINGS (both can be given in Roles / Permissions)
-const canNews = computed(() => auth.can('WEBSITE_MANAGE'))
-const canSettings = computed(() => auth.can('WEBSITE_SETTINGS'))
+const canNews = computed(() => auth.canShared('WEBSITE_MANAGE'))
+const canSettings = computed(() => auth.canShared('WEBSITE_SETTINGS'))
 const tab = ref<'articles' | 'texts' | 'settings'>(canNews.value ? 'articles' : 'settings')
 const tabs = computed(() => [
   ...(canNews.value

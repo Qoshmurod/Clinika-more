@@ -3,6 +3,7 @@ import type { PermissionCode } from '~/types/api'
 
 definePageMeta({
   permissions: ['ANALYZER_COUNTS_ENTER', 'CONTROL_REPORTS_VIEW', 'REAGENT_NORMS_MANAGE', 'INVENTORY_COUNT', 'REAGENT_WRITEOFF_APPROVE', 'EQUIPMENT_MANAGE', 'REAGENTS_STOCK', 'CONTROL_RUNS_ENTER'],
+  branchRequired: true,
   titleKey: 'nav.labControl',
 })
 const { t } = useI18n()
