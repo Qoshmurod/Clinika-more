@@ -25,6 +25,13 @@ export default defineAppConfig({
         root: 'min-h-0',
       },
     },
+    // More tabs than fit (phones): scroll sideways instead of cutting the labels
+    tabs: {
+      slots: {
+        root: 'items-start overflow-x-auto overflow-y-hidden pb-px',
+        list: 'min-w-max',
+      },
+    },
     button: {
       slots: {
         base: 'cursor-pointer',

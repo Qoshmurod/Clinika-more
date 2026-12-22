@@ -14,6 +14,18 @@ export default defineNuxtConfig({
 
   devtools: { enabled: false },
 
+  // Sent with every page and asset, also when the app runs without the nginx of deploy/
+  routeRules: {
+    '/**': {
+      headers: {
+        'X-Frame-Options': 'SAMEORIGIN',
+        'X-Content-Type-Options': 'nosniff',
+        'Referrer-Policy': 'strict-origin-when-cross-origin',
+        'Permissions-Policy': 'camera=(), geolocation=(), microphone=()',
+      },
+    },
+  },
+
   modules: ['@nuxt/ui', '@pinia/nuxt', '@vueuse/nuxt', '@nuxtjs/i18n'],
 
   css: ['~/assets/css/main.css'],
@@ -52,6 +64,16 @@ export default defineNuxtConfig({
   ui: {
     theme: {
       colors: ['primary', 'secondary', 'success', 'info', 'warning', 'error', 'neutral'],
+    },
+  },
+
+  // Every icon goes into the build: the server route of the icon module is not served in SPA mode, and without this
+  // the browser would fetch each icon from api.iconify.design (blank icons in a clinic without internet).
+  icon: {
+    provider: 'none',
+    clientBundle: {
+      scan: { globInclude: ['app/**/*.{vue,ts}'], globExclude: ['node_modules', '.nuxt', '.output'] },
+      sizeLimitKb: 512,
     },
   },
 

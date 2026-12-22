@@ -41,7 +41,7 @@ function onSelect(_e: Event, row: { original: T }) {
 </script>
 
 <template>
-  <div class="overflow-hidden rounded-xl border border-default bg-default">
+  <div class="@container overflow-hidden rounded-xl border border-default bg-default">
     <ErrorState v-if="props.error && !props.loading" :error="props.error" @retry="emit('retry')" />
     <div v-else-if="showSkeleton" class="divide-y divide-default" aria-busy="true">
       <div v-for="i in props.skeletonRows" :key="i" class="flex items-center gap-4 px-4 py-3.5">
@@ -63,7 +63,10 @@ function onSelect(_e: Event, row: { original: T }) {
         @select="onSelect"
       >
         <template #empty>
-          <EmptyState :title="props.emptyTitle" :description="props.emptyDescription" :icon="props.emptyIcon" compact />
+          <!-- As wide as the visible part, so the message stays centred when the table itself scrolls sideways -->
+          <div class="sticky left-0 w-[100cqw]">
+            <EmptyState :title="props.emptyTitle" :description="props.emptyDescription" :icon="props.emptyIcon" compact />
+          </div>
         </template>
         <template v-for="name in cellSlots" #[name]="slotData" :key="name">
           <slot :name="name" v-bind="slotData ?? {}" />

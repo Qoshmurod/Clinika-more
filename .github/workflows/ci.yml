@@ -100,6 +100,34 @@ jobs:
         if: failure()
         run: tail -200 /tmp/api.log
 
+  install:
+    # The two ways to start from the documentation, on a clean Ubuntu machine: README quick start and deploy/install.sh
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Update agent tests
+        run: bash deploy/test/auto-update.test.sh
+      - name: README quick start
+        run: |
+          cp .env.example .env
+          docker compose up -d --build --wait --wait-timeout 300
+          curl -fsS localhost:4000/api/v1/health
+          curl -fsS localhost:3000/login | grep -q '<title>'
+          curl -fsS -H 'Content-Type: application/json' -d '{"login":"admin01","password":"admin01"}' localhost:4000/api/v1/auth/login | jq -e '.data.user.role == "SUPER_ADMIN"'
+          docker compose down -v
+          rm .env
+      - name: Production install (deploy/install.sh, by IP address)
+        run: |
+          sudo PUBLIC_IP=127.0.0.1 SKIP_DOCKER_INSTALL=1 SKIP_SWAP=1 SKIP_AUTO_UPDATE=1 bash deploy/install.sh > /tmp/install.log 2>&1 || { tail -100 /tmp/install.log; exit 1; }
+          curl -fsS http://127.0.0.1/api/v1/health
+          curl -fsSI http://127.0.0.1/login | grep -i 'x-frame-options'
+          password="$(sudo sed -n 's|^admin01 / ||p' /root/clinika-admin.txt)"
+          curl -fsS -H 'Content-Type: application/json' -d "{\"login\":\"admin01\",\"password\":\"$password\"}" http://127.0.0.1/api/v1/auth/login | jq -e '.data.user.mustChangePassword'
+      - name: Container logs
+        if: failure()
+        run: docker compose logs --tail 80
+
   frontend:
     runs-on: ubuntu-latest
     timeout-minutes: 20

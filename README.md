@@ -10,7 +10,8 @@ Kiosk → Registrator → To‘lov (Naqd/Karta/O‘tkazma/Shartnoma) → Navbat 
 **Tezkor start** (faqat Docker kerak):
 
 ```bash
-git clone https://github.com/feylon/Clinika.git && cd Clinika
+git clone https://github.com/Qoshmurod/Clinika-more.git && cd Clinika-more
+cp .env.example .env
 docker compose up -d --build     # birinchi marta bir necha daqiqa davom etadi
 docker compose ps                # 4 ta servis "(healthy)" bo‘lguncha kuting
 ```
@@ -78,10 +79,11 @@ shifoxona/
 ## 4. O‘rnatish
 
 ```bash
-git clone https://github.com/feylon/Clinika.git && cd Clinika
+git clone https://github.com/Qoshmurod/Clinika-more.git && cd Clinika-more
+cp .env.example .env
 ```
 
-`.env` repoda development qiymatlari bilan allaqachon bor (`.env.example` nusxasi), shuning uchun lokal ishga tushirishga hech narsa o‘zgartirish shart emas. Agar `.env` yo‘q bo‘lsa: `cp .env.example .env`. Production uchun alohida `.env.production` yarating (u git'ga tushmaydi) — 18-bo‘lim.
+`.env` git'da saqlanmaydi, `.env.example` esa development qiymatlari bilan tayyor: lokal ishga tushirish uchun nusxa olishning o‘zi kifoya.
 
 ## 5. Environment o‘zgaruvchilari
 

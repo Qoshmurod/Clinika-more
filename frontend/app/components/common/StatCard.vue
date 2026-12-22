@@ -33,15 +33,14 @@ const tone: Record<NonNullable<typeof props.color>, string> = {
     class="group block rounded-xl border border-default bg-default p-4 transition hover:border-accented sm:p-5"
   >
     <div class="flex items-start justify-between gap-3">
-      <div class="min-w-0">
-        <p class="truncate text-sm font-medium text-muted">{{ props.label }}</p>
-        <USkeleton v-if="props.loading" class="mt-2 h-8 w-24" />
-        <p v-else class="mt-1 truncate text-2xl font-semibold tracking-tight text-highlighted tabular">{{ props.value }}</p>
-        <p v-if="props.hint && !props.loading" class="mt-1 truncate text-xs text-dimmed">{{ props.hint }}</p>
-      </div>
+      <p class="min-w-0 text-sm font-medium text-muted">{{ props.label }}</p>
       <div class="grid size-10 shrink-0 place-items-center rounded-lg" :class="tone[props.color]">
         <UIcon :name="props.icon" class="size-5" />
       </div>
     </div>
+    <USkeleton v-if="props.loading" class="mt-1 h-8 w-24" />
+    <!-- Money is never cut: a long amount goes to a second line -->
+    <p v-else class="mt-1 text-xl font-semibold tracking-tight text-highlighted tabular sm:text-2xl">{{ props.value }}</p>
+    <p v-if="props.hint && !props.loading" class="mt-1 truncate text-xs text-dimmed">{{ props.hint }}</p>
   </component>
 </template>

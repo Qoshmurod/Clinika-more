@@ -54,7 +54,7 @@ const maxCount = computed(() => Math.max(1, ...(summary.value?.distribution ?? [
     <div class="mb-4 grid gap-4 lg:grid-cols-[320px_1fr]">
       <PageSection :title="t('feedback.distribution')">
         <div v-for="n in [5, 4, 3, 2, 1]" :key="n" class="mb-1.5 flex items-center gap-2 text-sm">
-          <span class="w-14 text-warning">{{ '★'.repeat(n) }}</span>
+          <span class="w-20 shrink-0 text-warning">{{ '★'.repeat(n) }}</span>
           <div class="h-2 flex-1 rounded bg-elevated">
             <div class="h-2 rounded" :class="n <= 2 ? 'bg-error' : n === 3 ? 'bg-warning' : 'bg-success'" :style="{ width: `${((summary?.distribution[n - 1] ?? 0) / maxCount) * 100}%` }" />
           </div>

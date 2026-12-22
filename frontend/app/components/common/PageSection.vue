@@ -13,7 +13,7 @@ const props = defineProps<{ title?: string; description?: string; icon?: string 
             <p v-if="props.description" class="text-xs text-muted">{{ props.description }}</p>
           </div>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           <slot name="actions" />
         </div>
       </div>
