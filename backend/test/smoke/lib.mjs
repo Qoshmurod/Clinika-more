@@ -177,6 +177,8 @@ export async function sql(text, params = []) {
     password: env.DATABASE_PASSWORD,
   });
   await db.connect();
+  // All branches: a database owner that is not a superuser is under row-level security too
+  await db.query("SELECT set_config('app.scope', 'all', false), set_config('app.head_office', '1', false)");
   try {
     return (await db.query(text, params)).rows;
   } finally {

@@ -102,22 +102,25 @@ export class Branches1793004300000 implements MigrationInterface {
   }
 
   private async createFunctions(q: QueryRunner): Promise<void> {
-    // The branch in scope; without one, the only branch there is (a single clinic never has to choose).
+    // The branch in scope; without one, the only open branch (a single clinic never has to choose).
     await q.query(`CREATE FUNCTION app_default_branch() RETURNS uuid LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
       SELECT coalesce(
         nullif(current_setting('app.branch_id', true), '')::uuid,
-        (SELECT (array_agg(id))[1] FROM (SELECT id FROM branches LIMIT 2) b HAVING count(*) = 1))
+        (SELECT (array_agg(id))[1] FROM (SELECT id FROM branches WHERE is_active LIMIT 2) b HAVING count(*) = 1))
     $$`);
-    // SECURITY DEFINER + scope "all": the parent is found even when it is in another branch, so the mismatch is refused.
-    await q.query(`CREATE FUNCTION branch_guard() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp SET app.scope = 'all' AS $$
+    // SECURITY DEFINER + scope "all" for the lookup: the parent is found even when it is in another branch, so the
+    // mismatch is refused. set_config instead of a SET clause, which only a superuser may write for a custom setting.
+    await q.query(`CREATE FUNCTION branch_guard() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
       DECLARE
         i int := 0;
         ref uuid;
         parent uuid;
+        scope text := coalesce(current_setting('app.scope', true), '');
       BEGIN
         IF TG_OP = 'UPDATE' AND NEW.branch_id IS DISTINCT FROM OLD.branch_id THEN
           RAISE EXCEPTION 'A row of % cannot move to another branch', TG_TABLE_NAME USING ERRCODE = 'BR003';
         END IF;
+        PERFORM set_config('app.scope', 'all', true);
         WHILE i < TG_NARGS LOOP
           EXECUTE format('SELECT ($1).%I', TG_ARGV[i]) INTO ref USING NEW;
           IF ref IS NOT NULL THEN
@@ -132,16 +135,21 @@ export class Branches1793004300000 implements MigrationInterface {
           END IF;
           i := i + 2;
         END LOOP;
+        PERFORM set_config('app.scope', scope, true);
         IF NEW.branch_id IS NULL THEN
           RAISE EXCEPTION 'A branch must be chosen to add a row to %', TG_TABLE_NAME USING ERRCODE = 'BR001';
         END IF;
         RETURN NEW;
       END
     $$`);
-    await q.query(`CREATE FUNCTION branch_from_actor() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp SET app.scope = 'all' AS $$
+    await q.query(`CREATE FUNCTION branch_from_actor() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+      DECLARE
+        scope text := coalesce(current_setting('app.scope', true), '');
       BEGIN
         IF NEW.branch_id IS NULL AND NEW.user_id IS NOT NULL THEN
+          PERFORM set_config('app.scope', 'all', true);
           SELECT branch_id INTO NEW.branch_id FROM users WHERE id = NEW.user_id;
+          PERFORM set_config('app.scope', scope, true);
         END IF;
         RETURN NEW;
       END
