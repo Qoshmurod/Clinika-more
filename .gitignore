@@ -1,0 +1,21 @@
+node_modules/
+dist/
+.output/
+.nuxt/
+.nitro/
+.cache/
+coverage/
+.env
+.env.production
+*.log
+.DS_Store
+
+# deploy runtime state (generated on the server)
+deploy/state/*
+!deploy/state/.gitkeep
+deploy/backups/*
+!deploy/backups/.gitkeep
+
+deploy/.agent-state/
+deploy/update-request/*
+!deploy/update-request/.gitkeep

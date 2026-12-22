@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Fake `docker` for deploy/test/auto-update.test.sh (never touches a real daemon).
+#   FAKE_DOCKER_LOG   file that receives one line per call ("compose ... build backend frontend")
+#   FAKE_HEALTH_FILE  stands for "the backend is healthy": `up -d` creates it (the test points HEALTH_URL at file://...)
+#   FAKE_BUILD_FAIL=1       every `compose build` exits 1;   FAKE_BUILD_FAIL_FROM=N  builds number N, N+1, ... exit 1
+#   FAKE_HEALTH_FAIL=1      the FIRST `compose up` removes the health file (the new version does not start);
+#   FAKE_HEALTH_FAIL=always every `compose up` does (the old version does not come back either)
+#   FAKE_DUMP_FAIL=1        `compose exec` (pg_dump) exits 1
+# Call counters live next to FAKE_DOCKER_LOG.
+echo "$*" >> "${FAKE_DOCKER_LOG:-/dev/null}"
+[ "${1:-}" = "compose" ] || exit 0
+shift
+sub=""
+for a in "$@"; do
+  case "$a" in build|up|exec|version) sub="$a"; break ;; esac
+done
+counter() { # name -> increments and prints the new count
+  local f="${FAKE_DOCKER_LOG:-/dev/null}.$1" n=0
+  [ -f "$f" ] && n="$(cat "$f")"
+  n=$((n + 1)); echo "$n" > "$f"; echo "$n"
+}
+case "$sub" in
+  build)
+    n="$(counter build)"
+    [ "${FAKE_BUILD_FAIL:-0}" = "1" ] && { echo "fake build failure" >&2; exit 1; }
+    [ -n "${FAKE_BUILD_FAIL_FROM:-}" ] && [ "$n" -ge "$FAKE_BUILD_FAIL_FROM" ] && { echo "fake build failure" >&2; exit 1; }
+    exit 0 ;;
+  up)
+    n="$(counter up)"
+    if [ "${FAKE_HEALTH_FAIL:-0}" = "always" ] || { [ "${FAKE_HEALTH_FAIL:-0}" = "1" ] && [ "$n" -eq 1 ]; }; then
+      rm -f "${FAKE_HEALTH_FILE:?}"
+    else
+      : > "${FAKE_HEALTH_FILE:?}"
+    fi
+    exit 0 ;;
+  exec)
+    [ "${FAKE_DUMP_FAIL:-0}" = "1" ] && exit 1
+    echo "-- fake pg_dump"; exit 0 ;;
+  *) exit 0 ;;
+esac

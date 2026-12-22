@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Fake `chown` for deploy/test/auto-update.test.sh: the test harness is not root, so it only records what the agent
+# would have chowned (FAKE_CHOWN_LOG) and changes nothing.
+echo "$*" >> "${FAKE_CHOWN_LOG:-/dev/null}"
+exit 0

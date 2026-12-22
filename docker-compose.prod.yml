@@ -1,0 +1,55 @@
+# Production override:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.production up -d --build
+# - DB/Redis are NOT published to the host
+# - demo data disabled, seeded accounts must change password on first login (NODE_ENV=production)
+# - resource limits + log rotation
+# - backend/frontend ports are published on 127.0.0.1 only (nginx on the host is the public entry point);
+#   set BACKEND_BIND / FRONTEND_BIND=0.0.0.0 in .env.production to expose them directly
+# - ./deploy/state (read-only) and ./deploy/update-request are shared with deploy/auto-update.sh
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
+services:
+  postgres:
+    ports: !reset []
+    logging: *logging
+    deploy:
+      resources:
+        limits: { memory: 1g }
+
+  redis:
+    ports: !reset []
+    command: ["sh", "-c", "redis-server --appendonly yes $${REDIS_PASSWORD:+--requirepass $$REDIS_PASSWORD}"]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      REDISCLI_AUTH: ${REDIS_PASSWORD:-}
+    logging: *logging
+
+  backend:
+    ports: !override
+      - "${BACKEND_BIND:-127.0.0.1}:${BACKEND_PORT:-4000}:4000"
+    volumes:
+      - ./deploy/state:/app/update-state:ro          # status published by the host agent (root-owned)
+      - ./deploy/update-request:/app/update-request  # the only writable path: the "update now" request
+    environment:
+      UPDATE_STATE_DIR: /app/update-state
+      UPDATE_REQUEST_DIR: /app/update-request
+      NODE_ENV: production
+      SEED_DEMO_DATA: "false"
+      DATABASE_LOGGING: "false"
+    logging: *logging
+    deploy:
+      resources:
+        # API ≈ 200 MB + 2 uploads × 15 MB + one table-parser worker (256 MB heap) — budget in table-reader.ts
+        limits: { memory: 1g }
+
+  frontend:
+    ports: !override
+      - "${FRONTEND_BIND:-127.0.0.1}:${FRONTEND_PORT:-3000}:3000"
+    logging: *logging
+    deploy:
+      resources:
+        limits: { memory: 384m }

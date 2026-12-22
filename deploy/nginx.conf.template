@@ -1,0 +1,52 @@
+# Rendered by deploy/install.sh into /etc/nginx/sites-available/clinika (__SERVER_NAME__ = domain or "_";
+# __FRONTEND_PORT__ / __BACKEND_PORT__ = FRONTEND_PORT / BACKEND_PORT of .env.production, default 3000 / 4000).
+# HTTPS: install.sh runs `certbot --nginx -d <domain>` when a domain and e-mail are given.
+server {
+  listen 80;
+  server_name __SERVER_NAME__;
+  client_max_body_size 32m;   # contract / guarantee-letter / patient-import uploads (app limit 15 MB)
+
+  gzip on;
+  gzip_comp_level 5;
+  gzip_min_length 1024;
+  gzip_proxied any;
+  gzip_types application/json application/javascript text/css text/plain image/svg+xml;
+
+  # Hashed build assets never change: let browsers keep them for a year.
+  location /_nuxt/ {
+    proxy_pass http://127.0.0.1:__FRONTEND_PORT__;
+    expires 1y;
+    add_header Cache-Control "public, max-age=31536000, immutable";
+  }
+
+  location /socket.io/ {
+    proxy_pass http://127.0.0.1:__BACKEND_PORT__;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_read_timeout 3600s;
+  }
+
+  location /api/ {
+    proxy_pass http://127.0.0.1:__BACKEND_PORT__;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_read_timeout 120s;
+  }
+
+  location / {
+    proxy_pass http://127.0.0.1:__FRONTEND_PORT__;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+  }
+}
