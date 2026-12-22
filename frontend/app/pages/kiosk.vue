@@ -5,7 +5,7 @@ import { KIOSK_IDLE_MS, KIOSK_SUCCESS_RESET_MS } from '~/utils/constants'
 import { LOCALE_CODES, LOCALE_SHORT } from '~/utils/locales'
 import { formatUzPhone, isValidUzPhone, normalizePhone } from '~/utils/phone'
 
-definePageMeta({ roles: ['KIOSK'], permissions: ['PAYMENTS_CREATE', 'APPOINTMENTS_VIEW'], layout: 'kiosk', titleKey: 'kiosk.title' })
+definePageMeta({ roles: ['KIOSK'], permissions: ['PAYMENTS_CREATE', 'APPOINTMENTS_VIEW'], layout: 'kiosk', branchRequired: true, titleKey: 'kiosk.title' })
 
 type Step = 0 | 1 | 2 | 3 | 4 | 5 // 5 = success
 

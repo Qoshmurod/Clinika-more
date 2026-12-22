@@ -5,6 +5,7 @@ import type { ImportResult, OrgContract, OrgContractUploadResult } from '~/types
 definePageMeta({ permissions: ['CONTRACTS_VIEW'], titleKey: 'nav.orgContracts' })
 const { t } = useI18n()
 const auth = useAuthStore()
+const branches = useBranchStore()
 const router = useRouter()
 const { formatDate } = useDate()
 
@@ -20,9 +21,11 @@ const activeOptions = computed(() => [
   { value: 'false', label: t('orgContracts.status.inactive') },
 ])
 
+const branchColumn = useBranchColumn()
 const columns = computed<TableColumn<OrgContract>[]>(() => [
   { accessorKey: 'contractNumber', header: sortHeader(t('orgContracts.number'), 'contractNumber') },
   { accessorKey: 'organization', header: sortHeader(t('orgContracts.organization'), 'organization') },
+  ...branchColumn<OrgContract>(),
   { id: 'period', header: sortHeader(t('orgContracts.period'), 'endDate') },
   { accessorKey: 'clientsCount', header: t('orgContracts.clients') },
   { accessorKey: 'paymentsCount', header: t('orgContracts.payments') },
@@ -64,7 +67,7 @@ const monthDocsOpen = ref(false)
         <FilterSelect v-model="list.filters.active" :items="activeOptions" icon="i-lucide-circle-dot" />
       </template>
       <template #actions>
-        <UButton color="neutral" variant="outline" icon="i-lucide-files" :label="t('contractDocs.monthTitle')" @click="monthDocsOpen = true" />
+        <UButton v-if="!branches.isAll" color="neutral" variant="outline" icon="i-lucide-files" :label="t('contractDocs.monthTitle')" @click="monthDocsOpen = true" />
         <UButton v-if="auth.can('CONTRACTS_MANAGE')" icon="i-lucide-file-plus" :label="t('orgContracts.create')" @click="createOpen = true" />
       </template>
     </ListToolbar>

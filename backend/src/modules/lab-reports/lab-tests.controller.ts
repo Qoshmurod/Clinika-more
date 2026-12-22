@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { HeadOfficeOnly } from '../../common/branch-scope/branch.decorators';
 import { Role } from '../../common/constants/enums';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Permissions } from '../../common/decorators/permissions.decorator';
@@ -34,6 +35,7 @@ export class LabTestsController {
     return this.tests.findOne(id);
   }
 
+  @HeadOfficeOnly()
   @Post()
   @Roles()
   @Permissions('LAB_TESTS_MANAGE')
@@ -42,6 +44,7 @@ export class LabTestsController {
     return this.tests.create(dto, user, meta);
   }
 
+  @HeadOfficeOnly()
   @Patch(':id')
   @Roles()
   @Permissions('LAB_TESTS_MANAGE')
@@ -50,6 +53,7 @@ export class LabTestsController {
     return this.tests.update(id, dto, user, meta);
   }
 
+  @HeadOfficeOnly()
   @Put('by-service/:serviceId')
   @Roles()
   @Permissions('LAB_TESTS_MANAGE')

@@ -2,7 +2,7 @@
 import type { DayClosePayment, DayCloseLine, DayCloseView, PaymentMethod } from '~/types/api'
 import { ApiError } from '~/utils/api-error'
 
-definePageMeta({ permissions: ['DAY_CLOSE', 'DAY_REOPEN'], titleKey: 'nav.dayClose' })
+definePageMeta({ permissions: ['DAY_CLOSE', 'DAY_REOPEN'], branchRequired: true, titleKey: 'nav.dayClose' })
 
 const { t } = useI18n()
 const api = useApi()

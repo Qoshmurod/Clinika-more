@@ -4,6 +4,7 @@ import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import { AllowWithoutPasswordChange } from '../../common/decorators/allow-password-change.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { AnyBranch, SystemScope } from '../../common/branch-scope/branch.decorators';
 import { Public } from '../../common/decorators/public.decorator';
 import { ReqMeta } from '../../common/decorators/request-meta.decorator';
 import { AuthUser, RequestMeta } from '../../common/types/auth.types';
@@ -33,11 +34,13 @@ const toSession = (req: Request, res: Response, result: AuthResult): SessionView
 const refreshTokenOf = (req: Request, dto: RefreshTokenDto): string | undefined => readRefreshCookie(req) ?? dto.refreshToken;
 
 @ApiTags('Auth')
+@AnyBranch()
 @Controller('auth')
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
   @Public()
+  @SystemScope()
   @Throttle(LOGIN_THROTTLE)
   @Post('login')
   @HttpCode(HttpStatus.OK)
@@ -53,6 +56,7 @@ export class AuthController {
   }
 
   @Public()
+  @SystemScope()
   @Throttle(LOGIN_THROTTLE)
   @Post('login/verify')
   @HttpCode(HttpStatus.OK)
@@ -67,6 +71,7 @@ export class AuthController {
   }
 
   @Public()
+  @SystemScope()
   @Throttle(LOGIN_THROTTLE)
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
@@ -88,6 +93,7 @@ export class AuthController {
   }
 
   @Public()
+  @SystemScope()
   @Post('activity')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'User activity heartbeat (at most once a minute): keeps the session from the idle sign-out' })

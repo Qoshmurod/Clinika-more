@@ -22,6 +22,7 @@ export class MyQueueQueryDto {
 
 export class BoardQueryDto {
   @ApiPropertyOptional() @IsOptional() @IsUUID() departmentId?: string;
+  @ApiPropertyOptional({ description: 'Branch code' }) @IsOptional() @IsString() @MaxLength(20) branch?: string;
 }
 
 export class CompleteTicketDto {

@@ -21,12 +21,14 @@ const createOpen = ref(false)
 const importOpen = ref(false)
 const canDelete = computed(() => auth.can('PATIENTS_DELETE'))
 
+const branchColumn = useBranchColumn()
 const columns = computed<TableColumn<Patient>[]>(() => [
   { id: 'name', header: sortHeader(t('patients.patient'), 'lastName') },
   { accessorKey: 'patientCode', header: t('patients.code') },
   { accessorKey: 'phone', header: t('person.phone') },
   { accessorKey: 'birthDate', header: t('person.birthDate') },
   { accessorKey: 'gender', header: t('person.gender') },
+  ...branchColumn<Patient>(),
   { accessorKey: 'createdAt', header: sortHeader(t('common.createdAt'), 'createdAt') },
   ...(canDelete.value ? [{ id: 'actions', header: '' }] : []),
 ])

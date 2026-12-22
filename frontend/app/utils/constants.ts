@@ -7,6 +7,8 @@ export const STORAGE_KEYS = {
   refreshToken: 'shifoxona.refreshToken',
   user: 'shifoxona.user',
   sidebarCollapsed: 'shifoxona.sidebarCollapsed',
+  /** Branch the head office works in: a branch id or 'all'. */
+  branch: 'shifoxona.branch',
   displaySound: 'shifoxona.displaySound',
 } as const
 

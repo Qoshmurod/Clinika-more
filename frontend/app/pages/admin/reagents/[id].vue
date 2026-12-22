@@ -4,7 +4,7 @@ import type { Reagent, ReagentLot, ReagentMovement, ReagentMovementType } from '
 import { ApiError } from '~/utils/api-error'
 import { formatQty } from '~/utils/quantity'
 
-definePageMeta({ permissions: ['REAGENTS_VIEW', 'REAGENTS_STOCK', 'REAGENTS_MANAGE'], titleKey: 'reagents.detail' })
+definePageMeta({ permissions: ['REAGENTS_VIEW', 'REAGENTS_STOCK', 'REAGENTS_MANAGE'], branchRequired: true, titleKey: 'reagents.detail' })
 const { t } = useI18n()
 const { formatAmount } = useMoney()
 const route = useRoute()

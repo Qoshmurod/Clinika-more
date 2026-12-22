@@ -4,12 +4,14 @@ import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import { createHash, randomUUID } from 'crypto';
 import { IsNull, MoreThan, Repository } from 'typeorm';
+import { ERROR_CODES } from '../../common/constants/app.constants';
 import { AuditAction, Role, UserStatus } from '../../common/constants/enums';
 import { AuthUser, JwtAccessPayload, JwtRefreshPayload, RequestMeta } from '../../common/types/auth.types';
 import { durationToSeconds } from '../../common/utils/duration.util';
 import { AppConfig } from '../../config/configuration';
 import { AUDIT_MODULES } from '../audit/audit.constants';
 import { AuditService } from '../audit/audit.service';
+import { BranchDirectory } from '../branches/branch-directory.service';
 import { LoginHistoryService } from '../login-history/login-history.service';
 import { User } from '../users/entities/user.entity';
 import { UsersService, UserView } from '../users/users.service';
@@ -75,6 +77,7 @@ export class AuthService {
     private readonly settings: SettingsService,
     @InjectRepository(LoginChallenge) private readonly challenges: Repository<LoginChallenge>,
     private readonly telegram: TelegramNotifier,
+    private readonly branches: BranchDirectory,
   ) {
     this.cfg = config.getOrThrow<AppConfig>('app');
   }
@@ -162,6 +165,9 @@ export class AuthService {
   }
 
   private async completeLogin(user: User, login: string, meta: RequestMeta): Promise<AuthResult> {
+    if (user.branchId && !(await this.branches.byId(user.branchId))?.isActive) {
+      throw new ForbiddenException({ code: ERROR_CODES.BRANCH_INACTIVE, message: 'Your branch is closed. Contact the head office.' });
+    }
     const history = await this.loginHistory.record({
       userId: user.id,
       loginAttempt: login,

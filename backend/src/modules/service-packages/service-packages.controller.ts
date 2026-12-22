@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { HeadOfficeOnly } from '../../common/branch-scope/branch.decorators';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Permissions } from '../../common/decorators/permissions.decorator';
 import { ReqMeta } from '../../common/decorators/request-meta.decorator';
@@ -25,6 +26,7 @@ export class ServicePackagesController {
     return this.packages.findOne(id);
   }
 
+  @HeadOfficeOnly()
   @Post()
   @Permissions('SERVICES_MANAGE')
   @ApiOperation({ summary: 'Create (≥ 2 per-piece services). 409 PACKAGE_CODE_TAKEN' })
@@ -32,6 +34,7 @@ export class ServicePackagesController {
     return this.packages.create(dto, user, meta);
   }
 
+  @HeadOfficeOnly()
   @Patch(':id')
   @Permissions('SERVICES_MANAGE')
   @ApiOperation({ summary: 'Edit; `serviceIds` replaces the list. Payments made earlier keep their amounts' })

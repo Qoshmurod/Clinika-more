@@ -48,6 +48,8 @@ export const useAuthStore = defineStore('auth', () => {
   const role = computed<Role | null>(() => user.value?.role ?? null)
   const homePath = computed(() => homePathFor(user.value))
   const isSuperAdmin = computed(() => role.value === 'SUPER_ADMIN')
+  /** Head office accounts belong to no branch: they choose one and manage what all branches share. */
+  const isHeadOffice = computed(() => !!user.value && !user.value.branchId)
   const permissions = computed<PermissionCode[]>(() => user.value?.permissions ?? [])
   const grantable = computed<PermissionCode[]>(() => user.value?.grantable ?? [])
   const fullName = computed(() => (user.value ? `${user.value.lastName} ${user.value.firstName}`.trim() : ''))
@@ -61,6 +63,11 @@ export const useAuthStore = defineStore('auth', () => {
   function can(...codes: PermissionCode[]) {
     if (isSuperAdmin.value) return true
     return codes.some((c) => permissions.value.includes(c))
+  }
+
+  /** `can` for catalogs and settings shared by all branches: only the head office changes those. */
+  function canShared(...codes: PermissionCode[]) {
+    return isHeadOffice.value && can(...codes)
   }
 
   function canGrant(code: PermissionCode) {
@@ -172,10 +179,12 @@ export const useAuthStore = defineStore('auth', () => {
     fullName,
     mustChangePassword,
     isSuperAdmin,
+    isHeadOffice,
     permissions,
     grantable,
     hasRole,
     can,
+    canShared,
     canGrant,
     reloadMe,
     setUser,

@@ -28,4 +28,5 @@ export const AUDIT_MODULES = {
   EQUIPMENT: 'equipment',
   FEEDBACK: 'feedback',
   LAB_CONTROL: 'lab-control',
+  BRANCHES: 'branches',
 } as const;

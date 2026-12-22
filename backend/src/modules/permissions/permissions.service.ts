@@ -11,6 +11,7 @@ import { AuditService } from '../audit/audit.service';
 import { RealtimeService } from '../realtime/realtime.service';
 import { User } from '../users/entities/user.entity';
 import { CustomRole } from '../roles/entities/role.entity';
+import { hiddenFrom } from '../users/domain/staff-rules';
 import { AssignableRole, canAssignRole, checkGrant, checkRoleAssignment, visibleToGranter } from './domain/grant-rules';
 import { GrantDto, PermissionUsersQueryDto, SetRoleDto } from './dto/grant.dto';
 import { RolePermission } from '../roles/entities/role-permission.entity';
@@ -77,6 +78,7 @@ export class PermissionsService {
       .leftJoinAndSelect('u.customRole', 'r')
       .leftJoinAndSelect('r.permissions', 'rp')
       .where('u.role IN (:...types)', { types: PERMISSION_ACCOUNT_TYPES });
+    if (actor.branchId) qb.andWhere('u.branchId IS NOT NULL');
     if (query.search) {
       qb.andWhere("(u.login ILIKE :s ESCAPE '\\' OR u.firstName ILIKE :s ESCAPE '\\' OR u.lastName ILIKE :s ESCAPE '\\')", {
         s: `%${escapeLike(query.search)}%`,
@@ -93,7 +95,7 @@ export class PermissionsService {
     await this.dataSource.transaction(async (manager) => {
       // Locking the target serialises concurrent grant changes of the same user
       const target = await manager.getRepository(User).findOne({ where: { id: userId }, lock: { mode: 'pessimistic_write' } });
-      if (!target) throw new NotFoundException('User not found');
+      if (!target || hiddenFrom(actor, target)) throw new NotFoundException('User not found');
       const repo = manager.getRepository(UserPermission);
       const existing = await repo.findOne({ where: { userId, permission: dto.permission } });
       checkGrant(actor, target, existing, dto);
@@ -148,7 +150,7 @@ export class PermissionsService {
     await this.dataSource.transaction(async (manager) => {
       // Locking the target serialises concurrent changes of the same user (grants lock the same row)
       const target = await manager.getRepository(User).findOne({ where: { id: userId }, lock: { mode: 'pessimistic_write' } });
-      if (!target) throw new NotFoundException('User not found');
+      if (!target || hiddenFrom(actor, target)) throw new NotFoundException('User not found');
       if (target.roleId === dto.roleId) return;
       const loadRole = async (id: string | null): Promise<CustomRole | null> => {
         if (!id) return null;

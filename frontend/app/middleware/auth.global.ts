@@ -16,5 +16,8 @@ export default defineNuxtRouteMiddleware(async (to) => {
     return navigateTo('/change-password')
   }
 
+  // The branch decides what every page loads, so it is known before the first one opens
+  if (!isPublic && !auth.mustChangePassword) await useBranchStore().ensure()
+
   if (!canAccessMeta(auth, to.meta) && to.path !== auth.homePath) return navigateTo(auth.homePath)
 })

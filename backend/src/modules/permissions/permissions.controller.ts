@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Put, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { AnyBranch } from '../../common/branch-scope/branch.decorators';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { ReqMeta } from '../../common/decorators/request-meta.decorator';
 import { AuthUser, RequestMeta } from '../../common/types/auth.types';
@@ -9,6 +10,7 @@ import { PermissionsService } from './permissions.service';
 /** No route metadata: the catalog is for everyone; grants are checked in the service (super admin or a delegate). */
 @ApiTags('Permissions')
 @ApiBearerAuth()
+@AnyBranch()
 @Controller('permissions')
 export class PermissionsController {
   constructor(private readonly permissions: PermissionsService) {}

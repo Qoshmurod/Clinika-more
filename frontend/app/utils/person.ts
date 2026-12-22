@@ -11,13 +11,15 @@ interface PersonLike {
   gender: Gender | null
   phone: string | null
   email: string | null
+  regionId?: number | null
+  districtId?: number | null
   address: string | null
   profession?: string | null
   passport?: string | null
 }
 
 export function emptyPerson(): PersonState {
-  return { firstName: '', lastName: '', middleName: '', birthDate: '', gender: undefined, phone: '', email: '', address: '', profession: '', passport: '' }
+  return { firstName: '', lastName: '', middleName: '', birthDate: '', gender: undefined, phone: '', email: '', regionId: undefined, districtId: undefined, address: '', profession: '', passport: '' }
 }
 
 export function personToState(p: PersonLike): PersonState {
@@ -29,6 +31,8 @@ export function personToState(p: PersonLike): PersonState {
     gender: p.gender ?? undefined,
     phone: p.phone ?? '',
     email: p.email ?? '',
+    regionId: p.regionId ?? undefined,
+    districtId: p.districtId ?? undefined,
     address: p.address ?? '',
     profession: p.profession ?? '',
     passport: p.passport ?? '',
@@ -38,7 +42,7 @@ export function personToState(p: PersonLike): PersonState {
 const nil = (v: string | undefined) => (v && v.trim() ? v.trim() : null)
 
 /** Converts form state into an API payload (empty strings → null, phone normalised). */
-export function stateToPayload(s: PersonState, opts: { profession?: boolean; passport?: boolean } = {}) {
+export function stateToPayload(s: PersonState, opts: { profession?: boolean; passport?: boolean; region?: boolean } = {}) {
   return {
     firstName: s.firstName.trim(),
     lastName: s.lastName.trim(),
@@ -48,6 +52,7 @@ export function stateToPayload(s: PersonState, opts: { profession?: boolean; pas
     phone: s.phone.trim() ? normalizePhone(s.phone) : null,
     email: nil(s.email),
     address: nil(s.address),
+    ...(opts.region ? { regionId: s.regionId ?? null, districtId: s.districtId ?? null } : {}),
     ...(opts.profession ? { profession: nil(s.profession) } : {}),
     ...(opts.passport ? { passport: nil(s.passport) } : {}),
   }

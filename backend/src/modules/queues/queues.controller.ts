@@ -33,9 +33,9 @@ export class QueuesController {
 
   @Public()
   @Get('board')
-  @ApiOperation({ summary: 'Public queue display data (no personal information)' })
+  @ApiOperation({ summary: 'Public queue display data of a branch (no personal information); `branch` may be omitted while there is only one' })
   board(@Query() query: BoardQueryDto) {
-    return this.queues.board(query);
+    return this.queues.publicBoard(query);
   }
 
   @Get('leftover')

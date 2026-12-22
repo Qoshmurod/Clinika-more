@@ -9,10 +9,10 @@ export interface AllocatedNumber {
 }
 
 /**
- * Allocates the next ticket number for (day, prefix).
+ * Allocates the next ticket number for (branch, day, prefix); the branch comes from the scope.
  * The upsert takes a row-level lock on the counter row until the surrounding
  * transaction commits, so concurrent checkouts are serialized per prefix and
- * can never obtain the same number. The UNIQUE(queue_date, ticket_number)
+ * can never obtain the same number. The UNIQUE(branch_id, queue_date, ticket_number)
  * constraint on queue_tickets is the last line of defence.
  */
 @Injectable()
@@ -21,7 +21,7 @@ export class QueueNumberService {
     const rows: { last_number: number }[] = await manager.query(
       `INSERT INTO queue_counters (queue_date, prefix, last_number)
        VALUES ($1, $2, 1)
-       ON CONFLICT (queue_date, prefix)
+       ON CONFLICT (branch_id, queue_date, prefix)
        DO UPDATE SET last_number = queue_counters.last_number + 1
        RETURNING last_number`,
       [queueDate, prefix],

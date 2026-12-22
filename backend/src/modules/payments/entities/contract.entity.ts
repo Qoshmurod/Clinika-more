@@ -1,4 +1,5 @@
 import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
+import { BranchColumn } from '../../../common/branch-scope/branch-column';
 import { numericTransformer } from '../../../common/transformers/numeric.transformer';
 import { User } from '../../users/entities/user.entity';
 
@@ -7,13 +8,16 @@ import { User } from '../../users/entities/user.entity';
  * With at least one `contract_clients` row only listed patients may pay by it (spec §6.4).
  */
 @Entity('contracts')
+@Index('uq_contracts_number', ['branchId', 'contractNumber'], { unique: true })
 @Check('chk_contracts_period', '"start_date" IS NULL OR "end_date" IS NULL OR "end_date" >= "start_date"')
 @Check('chk_contracts_balance', '("amount_limit" IS NULL OR "amount_limit" >= 0) AND "alert_percent" BETWEEN 1 AND 99 AND "alert_level" BETWEEN 0 AND 2')
 export class Contract {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  @Index('uq_contracts_number', { unique: true })
+  @BranchColumn()
+  branchId: string;
+
   @Column({ length: 100 })
   contractNumber: string;
 

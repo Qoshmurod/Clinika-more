@@ -61,7 +61,7 @@ const backdate = async (paymentId, days) => {
   for (const t of await sql(`SELECT id, prefix FROM queue_tickets WHERE payment_id = $1`, [paymentId])) {
     const [{ last_number: n }] = await sql(
       `INSERT INTO queue_counters (queue_date, prefix, last_number) VALUES ($1, $2, 1)
-       ON CONFLICT (queue_date, prefix) DO UPDATE SET last_number = queue_counters.last_number + 1 RETURNING last_number`,
+       ON CONFLICT (branch_id, queue_date, prefix) DO UPDATE SET last_number = queue_counters.last_number + 1 RETURNING last_number`,
       [day, t.prefix],
     );
     await sql(`UPDATE queue_tickets SET queue_date = $2, sequence = $3, ticket_number = $4, created_at = created_at - make_interval(days => $5) WHERE id = $1`, [

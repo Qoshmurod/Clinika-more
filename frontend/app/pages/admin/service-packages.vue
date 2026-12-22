@@ -18,7 +18,7 @@ const api = useApi()
 const auth = useAuthStore()
 const toast = useToast()
 const { store, serviceOptions } = useLookupOptions()
-const canManage = computed(() => auth.can('SERVICES_MANAGE'))
+const canManage = computed(() => auth.canShared('SERVICES_MANAGE'))
 
 const items = ref<PackageView[]>([])
 const loading = ref(false)

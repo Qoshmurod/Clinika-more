@@ -8,6 +8,8 @@ export const useRealtimeStore = defineStore('realtime', () => {
   const config = useRuntimeConfig()
   const auth = useAuthStore()
   const connected = ref(false)
+  /** Queue screen: code of the branch whose calls it shows (from the page address). */
+  const boardBranch = ref<string | undefined>()
   const socket = shallowRef<RealtimeSocket | null>(null)
 
   function connect() {
@@ -19,7 +21,7 @@ export const useRealtimeStore = defineStore('realtime', () => {
       reconnectionDelay: 1000,
       reconnectionDelayMax: 10_000,
       // evaluated on every (re)connect so rotated tokens are picked up
-      auth: (cb) => cb(auth.accessToken ? { token: auth.accessToken } : {}),
+      auth: (cb) => cb({ ...(auth.accessToken ? { token: auth.accessToken } : {}), ...(boardBranch.value ? { branch: boardBranch.value } : {}) }),
     })
     s.on('connect', () => {
       connected.value = true
@@ -63,5 +65,5 @@ export const useRealtimeStore = defineStore('realtime', () => {
     },
   )
 
-  return { connected, socket, connect, reconnect, disconnect }
+  return { connected, boardBranch, socket, connect, reconnect, disconnect }
 })

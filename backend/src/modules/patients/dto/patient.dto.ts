@@ -35,6 +35,9 @@ export class CreatePatientDto extends PersonFieldsDto {
   @IsString()
   @MaxLength(50)
   passport?: string | null;
+
+  @ApiPropertyOptional({ nullable: true, description: 'Region id from GET /geo/regions' }) @IsOptional() @IsInt() regionId?: number | null;
+  @ApiPropertyOptional({ nullable: true, description: 'District or city id of that region' }) @IsOptional() @IsInt() districtId?: number | null;
 }
 
 export class UpdatePatientDto extends PartialType(CreatePatientDto) {}

@@ -254,6 +254,8 @@ git reset --keep <rev>            # zaxira nomidagi <rev> (qisqa commit): zaxira
 $C up -d --build
 ```
 
+> **Filiallar versiyasi** (`1793004300000-Branches`): eski kod yangi sxemada ishlamaydi. Yangilanishdan keyin orqaga qaytish uchun yuqoridagi kabi zaxirani tiklang. PgBouncer *transaction* rejimida ishlamaydi. Batafsil: [branches.md](branches.md).
+
 ### 3.4 Skriptlarni tekshirish
 
 `bash deploy/test/auto-update.test.sh` — vaqtinchalik git repolar va soxta `docker` bilan agentni sinaydi (haqiqiy Docker'ga tegmaydi).

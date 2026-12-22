@@ -70,6 +70,7 @@ function toApiError(e: unknown): ApiError {
 export function useApi() {
   const config = useRuntimeConfig()
   const auth = useAuthStore()
+  const branch = useBranchStore()
   const toast = useToast()
   const nuxtApp = useNuxtApp()
   const router = useRouter()
@@ -117,6 +118,8 @@ export function useApi() {
         headers: {
           'Accept-Language': nuxtApp.$i18n.locale.value,
           ...(!opts.public && auth.accessToken ? { Authorization: `Bearer ${auth.accessToken}` } : {}),
+          // The branch the head office works in; branch employees send none (see stores/branch.ts)
+          ...(!opts.public && branch.header ? { 'X-Branch-Id': branch.header } : {}),
         },
       })
 

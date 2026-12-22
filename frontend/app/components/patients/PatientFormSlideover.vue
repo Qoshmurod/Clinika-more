@@ -53,7 +53,7 @@ const validate = (s: PersonState): FormError[] => validatePerson(s, t, true)
 async function save() {
   saving.value = true
   try {
-    const body = { ...stateToPayload(form.value, { profession: true, passport: true }), avatar: avatar.value }
+    const body = { ...stateToPayload(form.value, { profession: true, passport: true, region: true }), avatar: avatar.value }
     const saved = props.patient ? await api.patch<Patient>(`/patients/${props.patient.id}`, body) : await api.post<Patient>('/patients', body)
     toast.add({ title: props.patient ? t('toast.patientUpdated') : t('toast.patientCreated'), color: 'success', icon: 'i-lucide-check' })
     emit('saved', saved)
@@ -79,7 +79,7 @@ async function save() {
             </ul>
           </template>
         </UAlert>
-        <PersonFields v-model="form" show-passport show-profession phone-required />
+        <PersonFields v-model="form" show-passport show-profession show-region phone-required />
       </UForm>
     </template>
     <template #footer>

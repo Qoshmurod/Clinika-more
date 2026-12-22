@@ -75,6 +75,7 @@ export interface ContractView {
 
 export interface ContractListItemView {
   id: string;
+  branchId: string;
   contractNumber: string;
   status: PatientContractStatus;
   patient: ContractPatientView;
@@ -162,6 +163,7 @@ export const presentContract = (c: PatientContract, payment: Payment | null): Co
 
 export const presentListItem = (c: PatientContract): ContractListItemView => ({
   id: c.id,
+  branchId: c.branchId,
   contractNumber: c.contractNumber,
   status: c.status,
   patient: patientView(c),

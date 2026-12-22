@@ -4,6 +4,7 @@ import { PassportStrategy } from '@nestjs/passport';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { Repository } from 'typeorm';
+import { runAsSystem } from '../../../common/branch-scope/branch-scope';
 import { Role, UserStatus } from '../../../common/constants/enums';
 import { AuthUser, JwtAccessPayload } from '../../../common/types/auth.types';
 import { AppConfig } from '../../../config/configuration';
@@ -27,7 +28,12 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     });
   }
 
-  async validate(payload: JwtAccessPayload): Promise<AuthUser> {
+  /** The branch of the request is not known yet — it follows from this very user. */
+  validate(payload: JwtAccessPayload): Promise<AuthUser> {
+    return runAsSystem(() => this.load(payload));
+  }
+
+  private async load(payload: JwtAccessPayload): Promise<AuthUser> {
     const user = await this.users.findOne({ where: { id: payload.sub }, relations: { doctor: true, ...USER_ACCESS_RELATIONS } });
     if (!user) throw new UnauthorizedException('User no longer exists');
     if (user.status !== UserStatus.ACTIVE) throw new UnauthorizedException('User account is not active');
@@ -40,6 +46,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       lastName: user.lastName,
       mustChangePassword: user.mustChangePassword,
       doctorId: user.doctor?.id ?? null,
+      branchId: user.branchId,
       isSuperAdmin: user.role === Role.SUPER_ADMIN,
       permissions: access.permissions,
       grantable: access.grantable,

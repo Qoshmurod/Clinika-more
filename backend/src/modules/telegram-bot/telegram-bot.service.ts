@@ -4,6 +4,7 @@ import { Bot, GrammyError, InlineKeyboard, InputFile } from 'grammy';
 import * as QRCode from 'qrcode';
 import { Subscription } from 'rxjs';
 import { DataSource, In } from 'typeorm';
+import { runAsSystem } from '../../common/branch-scope/branch-scope';
 import { AppConfig } from '../../config/configuration';
 import { Department } from '../departments/entities/department.entity';
 import { LabResultsService } from '../lab-results/lab-results.service';
@@ -75,11 +76,13 @@ export class TelegramBotService implements OnApplicationBootstrap, OnModuleDestr
       return;
     }
     const bot = new Bot(token);
+    // A chat belongs to a phone number, not to a branch: the patient gets the results of every branch
+    bot.use((_ctx, next) => runAsSystem(next));
     this.conversation.register(bot);
     bot.catch((err) => this.logger.error(`Update ${err.ctx.update.update_id} failed: ${errorText(err.error)}`));
     this.bot = bot;
     this.subscriptions.push(
-      this.events.onCreated((id) => this.deliver(id)),
+      this.events.onCreated((id) => runAsSystem(() => this.deliver(id))),
       this.events.onDeleted((r) => this.retract(r)),
       this.sampleEvents.onRejected((e) => this.notifyRejected(e)),
     );
@@ -139,9 +142,9 @@ export class TelegramBotService implements OnApplicationBootstrap, OnModuleDestr
 
   /** A payment became fully paid: its visits' released results that waited for it go out now (fire and forget). */
   deliverPaid(paymentId: string): void {
-    void (async () => {
+    void runAsSystem(async () => {
       for (const id of await this.labResults.releasedOfPayment(paymentId)) await this.deliver(id);
-    })().catch((err: unknown) => this.logger.warn(`Paid results of payment ${paymentId} not delivered: ${errorText(err)}`));
+    }).catch((err: unknown) => this.logger.warn(`Paid results of payment ${paymentId} not delivered: ${errorText(err)}`));
   }
 
   /** Sends a new result to every active chat verified with the patient's current phone — once per chat. */
@@ -188,9 +191,10 @@ export class TelegramBotService implements OnApplicationBootstrap, OnModuleDestr
   private async notifyRejected(event: RejectedSampleEvent): Promise<void> {
     const bot = this.bot;
     if (!bot) return;
-    const { chats, patientName } = await this.data.chatsForPatient(event.patientId);
-    if (!chats.length) return;
+    // Read before leaving the branch: the patient must come back to this branch, so its phone goes into the message
     const s = await this.settings.getAll();
+    const { chats, patientName } = await runAsSystem(() => this.data.chatsForPatient(event.patientId));
+    if (!chats.length) return;
     let sent = false;
     for (const chat of chats) {
       const text = botText(chat.language, 'sampleRejected', { patient: patientName, type: event.sampleType, reason: event.reason, clinicPhone: s.phone });

@@ -7,6 +7,9 @@ const props = defineProps<{ id: string; backTo: string; readonly?: boolean }>()
 const { t } = useI18n()
 const auth = useAuthStore()
 const api = useApi()
+const branches = useBranchStore()
+const geo = useGeoStore()
+onMounted(() => void geo.load().catch(() => undefined))
 const labels = useLabels()
 const { formatDate, formatDateTime, age } = useDate()
 const toast = useToast()
@@ -141,7 +144,8 @@ function onContractCreated(c: PatientContract) {
             <InfoRow :label="t('person.passport')" :value="patient.passport" icon="i-lucide-id-card" />
             <InfoRow :label="t('person.email')" :value="patient.email" icon="i-lucide-mail" />
             <InfoRow :label="t('person.profession')" :value="patient.profession" icon="i-lucide-briefcase" />
-            <InfoRow :label="t('person.address')" :value="patient.address" icon="i-lucide-map-pin" />
+            <InfoRow :label="t('person.address')" :value="geo.fullAddress(patient)" icon="i-lucide-map-pin" />
+            <InfoRow v-if="branches.isAll" :label="t('branches.branch')" :value="branches.nameOf(patient.branchId)" icon="i-lucide-hospital" />
             <InfoRow :label="t('common.createdAt')" :value="formatDateTime(patient.createdAt)" icon="i-lucide-calendar" />
           </div>
           <div class="mt-4 rounded-lg border border-default p-3">

@@ -49,8 +49,10 @@ export const WS_EVENTS = {
 
 /** A socket joins `perm:<CODE>` for each effective permission (super admin → all), plus its user / doctor rooms. */
 export const WS_ROOMS = {
-  BOARD: 'board',
-  perm: (code: PermissionCode): string => `perm:${code}`,
+  /** Queue screen of one branch. */
+  board: (branchId: string): string => `board:${branchId}`,
+  /** Holders of a permission in one branch; `null` — head office, which hears every branch. */
+  perm: (code: PermissionCode, branchId: string | null): string => `perm:${code}:${branchId ?? 'all'}`,
   user: (id: string): string => `user:${id}`,
   doctor: (id: string): string => `doctor:${id}`,
 } as const;
@@ -66,5 +68,11 @@ export const ERROR_CODES = {
   INTERNAL_ERROR: 'INTERNAL_ERROR',
   PASSWORD_CHANGE_REQUIRED: 'PASSWORD_CHANGE_REQUIRED',
   PAYLOAD_TOO_LARGE: 'PAYLOAD_TOO_LARGE',
+  BRANCH_REQUIRED: 'BRANCH_REQUIRED',
+  BRANCH_FORBIDDEN: 'BRANCH_FORBIDDEN',
+  BRANCH_UNKNOWN: 'BRANCH_UNKNOWN',
+  BRANCH_INACTIVE: 'BRANCH_INACTIVE',
+  BRANCH_MISMATCH: 'BRANCH_MISMATCH',
+  HEAD_OFFICE_ONLY: 'HEAD_OFFICE_ONLY',
 } as const;
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];

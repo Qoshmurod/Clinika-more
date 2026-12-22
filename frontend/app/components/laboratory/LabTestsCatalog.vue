@@ -11,7 +11,7 @@ const { store, serviceOptions } = useLookupOptions()
 const tests = ref<LabTestView[]>([])
 const search = ref('')
 const loading = ref(false)
-const canManage = computed(() => auth.can('LAB_TESTS_MANAGE'))
+const canManage = computed(() => auth.canShared('LAB_TESTS_MANAGE'))
 async function load() {
   loading.value = true
   try {

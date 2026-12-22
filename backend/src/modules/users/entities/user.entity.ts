@@ -38,6 +38,10 @@ export class User {
   @JoinColumn({ name: 'role_id' })
   customRole?: CustomRole | null;
 
+  /** null — head office: super admins and network-wide staff. Doctors and kiosks always have a branch (chk_users_branch). */
+  @Column({ type: 'uuid', nullable: true })
+  branchId: string | null;
+
   @Column({ type: 'enum', enum: UserStatus, enumName: 'user_status', default: UserStatus.ACTIVE })
   status: UserStatus;
 

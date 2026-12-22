@@ -21,9 +21,11 @@ const sortHeader = useSortHeader(list)
 const selected = ref<string | null>(null)
 realtime.on('payment:updated', () => void list.refresh())
 
+const branchColumn = useBranchColumn()
 const columns = computed<TableColumn<Payment>[]>(() => [
   { accessorKey: 'receiptNumber', header: t('payments.receipt') },
   { id: 'patient', header: t('payments.patient') },
+  ...branchColumn<Payment>(),
   { id: 'services', header: t('payments.services') },
   { accessorKey: 'totalAmount', header: sortHeader(t('common.total'), 'totalAmount') },
   { accessorKey: 'paidAmount', header: sortHeader(t('payments.paid'), 'paidAmount') },

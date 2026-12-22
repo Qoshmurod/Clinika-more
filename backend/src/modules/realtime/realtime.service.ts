@@ -1,5 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { currentBranchId } from '../../common/branch-scope/branch-scope';
 import { WS_EVENTS, WS_ROOMS } from '../../common/constants/app.constants';
+import { PermissionCode } from '../../common/permissions/permissions.catalog';
 import { RealtimeGateway } from './realtime.gateway';
 import {
   KioskNewEvent,
@@ -9,9 +11,8 @@ import {
   QueueUpdatedEvent,
 } from './realtime.types';
 
-/** Spec §3.8: who hears which event. */
-const QUEUE_ROOM = WS_ROOMS.perm('APPOINTMENTS_VIEW');
-const PAYMENT_ROOM = WS_ROOMS.perm('PAYMENTS_VIEW');
+/** Spec §3.8: who hears which event — in the branch of the change, and in the head office. */
+const permRooms = (code: PermissionCode, branchId: string): string[] => [WS_ROOMS.perm(code, branchId), WS_ROOMS.perm(code, null)];
 
 /** Domain-level facade over the gateway — services never touch socket.io directly. */
 @Injectable()
@@ -20,9 +21,15 @@ export class RealtimeService {
 
   constructor(private readonly gateway: RealtimeGateway) {}
 
-  private emit(rooms: string[], event: string, payload: object): void {
+  /** Changes always run in one branch (BranchScopeGuard), so the scope says whose event it is. */
+  private emit(rooms: (branchId: string) => string[], event: string, payload: object): void {
     if (!this.gateway.server) return;
-    this.gateway.server.to(rooms).emit(event, payload);
+    const branchId = currentBranchId();
+    if (!branchId) {
+      this.logger.warn(`${event} without a branch — not sent`);
+      return;
+    }
+    this.gateway.server.to(rooms(branchId)).emit(event, { ...payload, branchId });
   }
 
   /**
@@ -45,27 +52,29 @@ export class RealtimeService {
     this.gateway.disconnectUser(userId);
   }
 
+  private queueRooms(branchId: string, doctorId: string | null): string[] {
+    const rooms = [WS_ROOMS.board(branchId), ...permRooms('APPOINTMENTS_VIEW', branchId)];
+    if (doctorId) rooms.push(WS_ROOMS.doctor(doctorId));
+    return rooms;
+  }
+
   queueUpdated(event: QueueUpdatedEvent): void {
-    const rooms = [WS_ROOMS.BOARD, QUEUE_ROOM];
-    if (event.doctorId) rooms.push(WS_ROOMS.doctor(event.doctorId));
-    this.emit(rooms, WS_EVENTS.QUEUE_UPDATED, event);
+    this.emit((b) => this.queueRooms(b, event.doctorId), WS_EVENTS.QUEUE_UPDATED, event);
   }
 
   queueCalled(event: QueueCalledEvent): void {
-    const rooms = [WS_ROOMS.BOARD, QUEUE_ROOM];
-    if (event.doctorId) rooms.push(WS_ROOMS.doctor(event.doctorId));
-    this.emit(rooms, WS_EVENTS.QUEUE_CALLED, event);
+    this.emit((b) => this.queueRooms(b, event.doctorId), WS_EVENTS.QUEUE_CALLED, event);
   }
 
   kioskNew(event: KioskNewEvent): void {
-    this.emit([QUEUE_ROOM], WS_EVENTS.KIOSK_NEW, event);
+    this.emit((b) => permRooms('APPOINTMENTS_VIEW', b), WS_EVENTS.KIOSK_NEW, event);
   }
 
   kioskUpdated(event: KioskUpdatedEvent): void {
-    this.emit([QUEUE_ROOM], WS_EVENTS.KIOSK_UPDATED, event);
+    this.emit((b) => permRooms('APPOINTMENTS_VIEW', b), WS_EVENTS.KIOSK_UPDATED, event);
   }
 
   paymentUpdated(event: PaymentUpdatedEvent): void {
-    this.emit([PAYMENT_ROOM], WS_EVENTS.PAYMENT_UPDATED, event);
+    this.emit((b) => permRooms('PAYMENTS_VIEW', b), WS_EVENTS.PAYMENT_UPDATED, event);
   }
 }

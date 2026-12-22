@@ -1,4 +1,5 @@
 import { Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { BranchDirectory } from '../branches/branch-directory.service';
 import { EquipmentService } from './equipment.service';
 
 const EVERY_MS = 6 * 60 * 60 * 1000;
@@ -11,7 +12,10 @@ export class EquipmentWatchService implements OnApplicationBootstrap, OnModuleDe
   private timers: NodeJS.Timeout[] = [];
   private running = false;
 
-  constructor(private readonly equipment: EquipmentService) {}
+  constructor(
+    private readonly equipment: EquipmentService,
+    private readonly branches: BranchDirectory,
+  ) {}
 
   onApplicationBootstrap(): void {
     if (process.env.NODE_ENV === 'test') return;
@@ -30,7 +34,7 @@ export class EquipmentWatchService implements OnApplicationBootstrap, OnModuleDe
     if (this.running) return;
     this.running = true;
     try {
-      const sent = await this.equipment.checkDueDates();
+      const sent = (await this.branches.forEachActive(() => this.equipment.checkDueDates())).reduce((a, b) => a + b, 0);
       if (sent) this.logger.log(`Sent ${sent} equipment due-date alert(s)`);
     } catch (e) {
       this.logger.error(`Equipment check failed: ${(e as Error).message}`);

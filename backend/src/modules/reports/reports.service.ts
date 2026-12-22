@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { runInBranch } from '../../common/branch-scope/branch-scope';
 import { KioskRequestStatus, PaymentMethod, PaymentStatus, QueueStatus, ReportPeriod, UserStatus } from '../../common/constants/enums';
 import { paginated, Paginated } from '../../common/dto/paginated';
 import { resolveSort } from '../../common/dto/pagination-query.dto';
@@ -7,6 +8,7 @@ import { roundMoney } from '../../common/utils/money.util';
 import { PaymentScope, scopeShareSql, scopeVisibleSql } from '../../common/permissions/payment-scope';
 import { reportMethodSql } from '../day-close/domain/cash-confirmation';
 import { dateInTz, dayRangeToUtc, UtcRange } from '../../common/utils/time.util';
+import { BranchDirectory } from '../branches/branch-directory.service';
 import { PaymentQueryDto } from '../payments/dto/payment.dto';
 import { Payment } from '../payments/entities/payment.entity';
 import { PaymentsService } from '../payments/payments.service';
@@ -16,6 +18,7 @@ import { SettingsService } from '../settings/settings.service';
 import { MonthCompareQueryDto, QueueReportQueryDto, RevenueQueryDto, StatsQueryDto } from './dto/report.dto';
 import { changePercent, monthWindows } from './domain/month-compare';
 import {
+  BranchStat,
   CompareMetrics,
   CompareRow,
   DashboardStats,
@@ -63,6 +66,7 @@ export class ReportsService {
     private readonly dataSource: DataSource,
     private readonly settings: SettingsService,
     private readonly payments: PaymentsService,
+    private readonly branches: BranchDirectory,
   ) {}
 
   private async tz(): Promise<string> {
@@ -178,6 +182,28 @@ export class ReportsService {
       summary.refunded = roundMoney(summary.refunded + num(r.refunded));
     }
     return summary;
+  }
+
+  // ─────────────── Branches ───────────────
+
+  /** Every branch side by side, closed ones included; each is counted in its own scope. */
+  async branchStats(query: StatsQueryDto, scope: PaymentScope = null): Promise<BranchStat[]> {
+    const range = dayRangeToUtc(await this.tz(), query.dateFrom, query.dateTo);
+    const stats: BranchStat[] = [];
+    for (const b of await this.branches.all()) {
+      await runInBranch(b.id, async () => {
+        const revenue = await this.revenueSummary(range, undefined, true, scope);
+        const [row] = await this.dataSource.query<{ patients: number; visits: number }[]>(
+          `SELECT (SELECT count(*)::int FROM patients
+                    WHERE ($1::timestamptz IS NULL OR created_at >= $1) AND ($2::timestamptz IS NULL OR created_at < $2)) AS patients,
+                  (SELECT count(*)::int FROM queue_tickets
+                    WHERE status = 'COMPLETED' AND ($1::timestamptz IS NULL OR completed_at >= $1) AND ($2::timestamptz IS NULL OR completed_at < $2)) AS visits`,
+          [range.from ?? null, range.to ?? null],
+        );
+        stats.push({ branchId: b.id, code: b.code, name: b.name, isActive: b.isActive, revenue, newPatients: row.patients, visitsCompleted: row.visits });
+      });
+    }
+    return stats;
   }
 
   // ─────────────── Payments report ───────────────

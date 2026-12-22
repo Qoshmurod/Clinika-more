@@ -1,17 +1,25 @@
 <script setup lang="ts">
 import type { QueueBoard, QueueBoardCurrent, QueueCalledEvent } from '~/types/api'
 import { BOARD_POLL_MS, STORAGE_KEYS } from '~/utils/constants'
+import { ApiError } from '~/utils/api-error'
 import { LOCALE_CODES, LOCALE_SHORT, type LocaleCode } from '~/utils/locales'
 
 definePageMeta({ layout: 'display', public: true, titleKey: 'display.title' })
 
 const { t, locale, setLocale } = useI18n()
+const board = ref<QueueBoard | null>(null)
+/** The address has no branch code (or an unknown one): ask for it. */
+const needsBranch = ref(false)
+const codeInput = ref('')
 const api = useApi()
-const realtime = useRealtime()
+const route = useRoute()
+/** Every branch has its own screen: /display?branch=CODE (a clinic with one branch needs no code). */
+const branchCode = computed(() => (typeof route.query.branch === 'string' && route.query.branch ? route.query.branch : undefined))
+useRealtimeStore().boardBranch = branchCode.value
+const realtime = useRealtime({ branchId: () => board.value?.branch.id })
 const voice = useVoiceAnnouncer()
 const { formatTime } = useDate()
 
-const board = ref<QueueBoard | null>(null)
 const offline = ref(false)
 const highlight = ref<QueueBoardCurrent | null>(null)
 const highlightKey = ref(0)
@@ -22,12 +30,19 @@ const { isFullscreen, toggle: toggleFullscreen } = useFullscreen()
 
 async function load() {
   try {
-    board.value = await api.get<QueueBoard>('/queues/board', undefined, { public: true })
+    board.value = await api.get<QueueBoard>('/queues/board', { branch: branchCode.value }, { public: true })
     offline.value = false
+    needsBranch.value = false
     if (!highlight.value && board.value.current[0]) highlight.value = board.value.current[0]
-  } catch {
-    offline.value = true
+  } catch (e) {
+    needsBranch.value = e instanceof ApiError && (e.code === 'BRANCH_REQUIRED' || e.code === 'BRANCH_UNKNOWN')
+    offline.value = !needsBranch.value
   }
+}
+/** A full page load: the socket also has to join the room of the new branch. */
+function openBranch() {
+  const code = codeInput.value.trim().toUpperCase()
+  if (code) window.location.assign(`/display?branch=${encodeURIComponent(code)}`)
 }
 const settings = useSettingsStore()
 onMounted(() => {
@@ -132,8 +147,20 @@ const hospitalName = computed(() => board.value?.settings.hospitalName ?? '')
       </section>
     </div>
 
+    <!-- Branch code -->
+    <div v-if="needsBranch" class="fixed inset-0 z-50 grid place-items-center bg-black/80 p-4 backdrop-blur-sm">
+      <form class="w-full max-w-md text-center" @submit.prevent="openBranch">
+        <UIcon name="i-lucide-hospital" class="size-16 text-teal-300" />
+        <p class="mt-4 text-3xl font-bold">{{ t('branches.screenTitle') }}</p>
+        <p class="mt-2 text-lg text-white/60">{{ t('branches.screenHint') }}</p>
+        <div class="mt-6 flex gap-2">
+          <UInput v-model="codeInput" size="xl" autofocus maxlength="20" :placeholder="t('branches.code')" :aria-label="t('branches.code')" class="flex-1 font-mono uppercase" />
+          <UButton type="submit" size="xl" :label="t('common.open')" :disabled="!codeInput.trim()" />
+        </div>
+      </form>
+    </div>
     <!-- Autoplay unlock overlay -->
-    <div v-if="!voice.enabled.value && soundWanted" class="fixed inset-0 z-50 grid place-items-center bg-black/70 backdrop-blur-sm">
+    <div v-else-if="!voice.enabled.value && soundWanted" class="fixed inset-0 z-50 grid place-items-center bg-black/70 backdrop-blur-sm">
       <div class="text-center">
         <button type="button" class="mx-auto grid size-40 place-items-center rounded-full bg-teal-500 text-white shadow-2xl transition hover:scale-105 active:scale-95" :aria-label="t('display.enableSound')" @click="enableSound">
           <UIcon name="i-lucide-volume-2" class="size-20" />

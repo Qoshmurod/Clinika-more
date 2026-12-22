@@ -73,8 +73,11 @@ async function moveToToday(tk: QueueTicket) {
   }
 }
 
+const displayLink = useDisplayLink()
+const branchColumn = useBranchColumn()
 const columns = computed<TableColumn<QueueTicket>[]>(() => [
   { accessorKey: 'ticketNumber', header: sortHeader(t('queues.ticket'), 'sequence') },
+  ...branchColumn<QueueTicket>(),
   { id: 'patient', header: t('queues.patient') },
   { id: 'doctor', header: t('queues.doctor') },
   { id: 'services', header: t('payments.services') },
@@ -172,7 +175,7 @@ const statusTab = computed({
       </template>
       <template #actions>
         <UButton color="neutral" variant="outline" icon="i-lucide-refresh-cw" :loading="list.loading.value" :label="t('common.refresh')" @click="list.refresh" />
-        <UButton to="/display" target="_blank" color="neutral" variant="outline" icon="i-lucide-monitor" :label="t('nav.display')" />
+        <UButton :to="displayLink" target="_blank" color="neutral" variant="outline" icon="i-lucide-monitor" :label="t('nav.display')" />
       </template>
     </ListToolbar>
     <DataTable

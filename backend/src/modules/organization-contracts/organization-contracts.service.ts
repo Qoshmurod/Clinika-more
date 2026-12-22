@@ -30,6 +30,7 @@ export interface OrgContractRef {
 }
 
 export interface OrgContractView extends OrgContractRef {
+  branchId: string;
   startDate: string | null;
   endDate: string | null;
   isActive: boolean;
@@ -548,6 +549,7 @@ export class OrganizationContractsService {
     const n = counts.get(c.id) ?? { clients: 0, payments: 0, used: 0 };
     return {
       id: c.id,
+      branchId: c.branchId,
       contractNumber: c.contractNumber,
       organization: c.organization,
       startDate: c.startDate,

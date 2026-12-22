@@ -1,5 +1,7 @@
 # Roles & permissions
 
+Permissions say *what* an account may do; its branch says *whose data* it applies to. See [branches.md](branches.md).
+
 Authorization is enforced **on the backend** by global guards (the frontend guards are only UX). They run in this order:
 
 1. `ThrottlerGuard` — rate limiting (global + stricter on `/auth/login`, `/auth/refresh`)

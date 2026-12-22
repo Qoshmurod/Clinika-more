@@ -1,5 +1,16 @@
 import { PaymentMethod } from '../../common/constants/enums';
 
+/** One line of the branch comparison (head office). */
+export interface BranchStat {
+  branchId: string;
+  code: string;
+  name: string;
+  isActive: boolean;
+  revenue: RevenueSummary;
+  newPatients: number;
+  visitsCompleted: number;
+}
+
 export interface RevenueSummary {
   cash: number;
   card: number;

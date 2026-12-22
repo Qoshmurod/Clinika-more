@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource, EntityManager, In } from 'typeorm';
+import { currentBranchId } from '../../common/branch-scope/branch-scope';
 import { AuditAction, PaymentMethod, PaymentStatus } from '../../common/constants/enums';
 import { hasAnyPermission } from '../../common/permissions/effective-permissions';
 import { AuthUser, RequestMeta } from '../../common/types/auth.types';
@@ -20,7 +21,8 @@ import { DayClosure } from './entities/day-closure.entity';
 
 const RECENT_LIMIT = 30;
 const CLOSURE_CONSTRAINT = 'uq_day_closures_date';
-const lockKey = (day: string) => `day-close:${day}`;
+/** Each branch closes its own days. Changes always run in one branch (BranchScopeGuard), so the scope names it. */
+const lockKey = (day: string) => `day-close:${currentBranchId() ?? ''}:${day}`;
 const dottedDay = (day: string) => day.split('-').reverse().join('.');
 
 export interface DayClosePayment {
@@ -85,10 +87,10 @@ export class DayCloseService {
   }
 
   /** Read-only twin of `assertOpen` for the UI (ruling R4): is any of these days closed? No lock — information only. */
-  async anyClosed(manager: EntityManager, dates: string[]): Promise<boolean> {
+  async anyClosed(manager: EntityManager, branchId: string, dates: string[]): Promise<boolean> {
     const days = [...new Set(dates)];
     if (!days.length) return false;
-    return manager.getRepository(DayClosure).exists({ where: { date: In(days) } });
+    return manager.getRepository(DayClosure).exists({ where: { branchId, date: In(days) } });
   }
 
   async list(query: DayCloseQueryDto): Promise<DayCloseView> {

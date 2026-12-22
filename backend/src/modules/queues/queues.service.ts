@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource, EntityManager, In } from 'typeorm';
-import { QUEUE_BOARD_LIMITS } from '../../common/constants/app.constants';
+import { runInBranch } from '../../common/branch-scope/branch-scope';
+import { ERROR_CODES, QUEUE_BOARD_LIMITS } from '../../common/constants/app.constants';
 import { AuditAction, QueueStatus, UserStatus } from '../../common/constants/enums';
 import { paginated, Paginated } from '../../common/dto/paginated';
 import { escapeLike, resolveSort } from '../../common/dto/pagination-query.dto';
@@ -10,6 +11,7 @@ import { shortDoctorName } from '../../common/utils/person.util';
 import { dateInTz } from '../../common/utils/time.util';
 import { AUDIT_MODULES } from '../audit/audit.constants';
 import { AuditService } from '../audit/audit.service';
+import { BranchDirectory } from '../branches/branch-directory.service';
 import { DoctorService } from '../doctors/entities/doctor-service.entity';
 import { Doctor } from '../doctors/entities/doctor.entity';
 import { ContractCapacityError, reapplyContractUsage } from '../patient-contracts/contract-usage-reapply';
@@ -42,6 +44,8 @@ const shiftDate = (day: string, days: number): string => {
 };
 
 export interface QueueBoard {
+  /** Whose queue it is: a screen ignores the realtime events of other branches. */
+  branch?: { id: string; code: string; name: string };
   current: {
     ticketNumber: string;
     roomNumber: string | null;
@@ -92,6 +96,7 @@ export class QueuesService {
     private readonly audit: AuditService,
     private readonly settings: SettingsService,
     private readonly queueNumbers: QueueNumberService,
+    private readonly branches: BranchDirectory,
   ) {}
 
   async today(): Promise<string> {
@@ -143,6 +148,18 @@ export class QueuesService {
       .addOrderBy('t.createdAt', 'ASC')
       .getMany();
     return rows.map(presentTicket);
+  }
+
+  /** Anonymous: the branch comes from the screen's address (`?branch=CODE`). */
+  async publicBoard(query: BoardQueryDto): Promise<QueueBoard> {
+    const branch = await this.branches.forBoard(query.branch);
+    if (!branch) {
+      throw query.branch
+        ? new NotFoundException({ code: ERROR_CODES.BRANCH_UNKNOWN, message: 'Unknown or closed branch' })
+        : new BadRequestException({ code: ERROR_CODES.BRANCH_REQUIRED, message: 'Add the branch code to the address of the screen' });
+    }
+    const board = await runInBranch(branch.id, () => this.board(query));
+    return { ...board, branch: { id: branch.id, code: branch.code, name: branch.name } };
   }
 
   async board(query: BoardQueryDto): Promise<QueueBoard> {

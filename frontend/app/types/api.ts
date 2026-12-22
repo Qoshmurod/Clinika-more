@@ -185,12 +185,60 @@ export type Weekday = (typeof WEEKDAYS)[number]
 export type UserRef = Pick<User, 'id' | 'firstName' | 'lastName'>
 export type UserShort = Pick<User, 'id' | 'login' | 'firstName' | 'lastName' | 'role'>
 
+// ───────────── Branches and addresses ─────────────
+export interface BranchRef {
+  id: string
+  code: string
+  name: string
+}
+export interface Branch extends BranchRef {
+  regionId: number | null
+  districtId: number | null
+  address: string | null
+  phone: string | null
+  isMain: boolean
+  isActive: boolean
+  createdAt: string
+  updatedAt: string
+}
+export interface ManagedBranch extends Branch {
+  staffCount: number
+}
+export interface BranchStat {
+  branchId: string
+  code: string
+  name: string
+  isActive: boolean
+  revenue: RevenueSummary
+  newPatients: number
+  visitsCompleted: number
+}
+export interface GeoName {
+  id: number
+  nameUz: string
+  nameUzCyrl: string
+  nameRu: string
+}
+export interface GeoUnit extends GeoName {
+  regionId: number
+  kind: 'DISTRICT' | 'CITY'
+  isActive: boolean
+}
+export interface GeoRegion extends GeoName {
+  kind: 'REPUBLIC' | 'REGION' | 'CAPITAL'
+  units: GeoUnit[]
+}
+
 export interface User {
   roleDepartmentIds?: string[]
   departmentIds?: string[]
   id: string
   login: string
   role: Role
+  /** null = head office. */
+  branchId?: string | null
+  /** Only in the session, profile and detail views. */
+  branch?: BranchRef | null
   status: UserStatus
   firstName: string
   lastName: string
@@ -272,6 +320,7 @@ export type WorkSchedule = Partial<Record<Weekday, WorkDay | null>>
 
 export interface Doctor {
   id: string
+  branchId?: string
   userId: string
   specialty: string
   roomNumber: string
@@ -327,6 +376,7 @@ export interface ServicePriceHistory {
 
 export interface Patient {
   id: string
+  branchId?: string
   patientCode: string
   firstName: string
   lastName: string
@@ -335,6 +385,8 @@ export interface Patient {
   gender: Gender | null
   phone: string | null
   email: string | null
+  regionId?: number | null
+  districtId?: number | null
   address: string | null
   passport: string | null
   profession: string | null
@@ -354,6 +406,8 @@ export interface CreatePatientDto {
   gender?: Gender | null
   phone: string
   email?: string | null
+  regionId?: number | null
+  districtId?: number | null
   address?: string | null
   passport?: string | null
   profession?: string | null
@@ -430,6 +484,7 @@ export interface Contract {
 
 export interface Payment {
   id: string
+  branchId?: string
   receiptNumber: string
   patientId: string
   patient?: Patient
@@ -475,6 +530,7 @@ export type QueuePatient = Pick<
 
 export interface QueueTicket {
   id: string
+  branchId?: string
   ticketNumber: string
   prefix: string
   sequence: number
@@ -656,6 +712,7 @@ export interface PatientContract {
 
 export interface PatientContractListItem {
   id: string
+  branchId?: string
   contractNumber: string
   status: PatientContractStatus
   patient: ContractPatient
@@ -781,6 +838,7 @@ export interface QueueBoardCurrent {
   status: 'CALLED' | 'IN_PROGRESS'
 }
 export interface QueueBoard {
+  branch: BranchRef
   current: QueueBoardCurrent[]
   waiting: { ticketNumber: string; departmentName: string; roomNumber: string | null }[]
   settings: { hospitalName: string; voiceAnnouncements: boolean; announcementLanguage: 'uz' | 'ru' | 'en' | 'tr' }
@@ -925,14 +983,18 @@ export interface PatientHistory {
 }
 
 // ───────────── Realtime events ─────────────
-export interface QueueUpdatedEvent {
+/** Every realtime event names its branch. */
+interface BranchEvent {
+  branchId: string
+}
+export interface QueueUpdatedEvent extends BranchEvent {
   ticketId: string
   ticketNumber: string
   status: QueueStatus
   doctorId: string | null
   departmentId: string
 }
-export interface QueueCalledEvent {
+export interface QueueCalledEvent extends BranchEvent {
   ticketId: string
   ticketNumber: string
   roomNumber: string | null
@@ -941,18 +1003,18 @@ export interface QueueCalledEvent {
   calledAt: string
   calledCount: number
 }
-export interface KioskNewEvent {
+export interface KioskNewEvent extends BranchEvent {
   id: string
   number: number
   fullName: string
   totalAmount: number
   servicesCount: number
 }
-export interface KioskUpdatedEvent {
+export interface KioskUpdatedEvent extends BranchEvent {
   id: string
   status: KioskRequestStatus
 }
-export interface PaymentUpdatedEvent {
+export interface PaymentUpdatedEvent extends BranchEvent {
   id: string
   status: PaymentStatus
 }
@@ -997,6 +1059,7 @@ export interface ContractBalance {
 }
 
 export interface OrgContract extends OrgContractRef {
+  branchId?: string
   startDate: string | null
   endDate: string | null
   isActive: boolean

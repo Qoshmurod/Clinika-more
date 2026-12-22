@@ -1,4 +1,5 @@
 import { Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { BranchDirectory } from '../branches/branch-directory.service';
 import { ReagentsService } from './reagents.service';
 
 const FIRST_RUN_MS = 120_000;
@@ -10,7 +11,10 @@ export class ExpiryWatchService implements OnApplicationBootstrap, OnModuleDestr
   private readonly logger = new Logger(ExpiryWatchService.name);
   private timers: NodeJS.Timeout[] = [];
 
-  constructor(private readonly reagents: ReagentsService) {}
+  constructor(
+    private readonly reagents: ReagentsService,
+    private readonly branches: BranchDirectory,
+  ) {}
 
   onApplicationBootstrap(): void {
     if (process.env.NODE_ENV === 'test') return;
@@ -24,7 +28,7 @@ export class ExpiryWatchService implements OnApplicationBootstrap, OnModuleDestr
 
   private async tick(): Promise<void> {
     try {
-      const n = await this.reagents.notifyExpiring();
+      const n = (await this.branches.forEachActive(() => this.reagents.notifyExpiring())).reduce((a, b) => a + b, 0);
       if (n) this.logger.log(`Expiry alert: ${n} batch(es)`);
     } catch (err) {
       this.logger.warn(`Expiry check failed: ${(err as Error).message}`);
