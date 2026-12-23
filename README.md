@@ -44,9 +44,15 @@ Akkaunt turi (`users.role`) xulqni belgilaydi; **nima qila olishi** esa dinamik 
 - **Bemorlarni Excel/CSV'dan ommaviy import** (oldindan ko‘rish `dryRun`, dublikatlar o‘tkazib yuboriladi) va dublikatsiz bemorni o‘chirish
 - **Kontakt panel** — har xodim sahifasi tepasida (Telegram, Instagram, telefon, matn; sozlamalardan)
 - **Avto-yangilanish**: yangi versiya haqida panel, «Hozir yangilash» yoki kechki avtomatik o‘rnatish, zaxira va qaytarish
-- **4 ta interfeys tili:** `uz`, `ru`, `en`, `tr`
+- **5 ta interfeys tili:** `uz`, `uz-cyrl`, `ru`, `en`, `tr`
 - Bemor paket shartnomalari (PDF, QR tekshiruv)
 - **Tahlil natijalari va Telegram bot**: laborant kabinetidagi «Natija kutayotganlar» ro‘yxatidan natijani (PDF yoki rasm) yuklaydi, bemor kartasida «Tahlil natijalari» bo‘limi. Bot (`TELEGRAM_BOT_TOKEN`): bemor chekdagi QR-kod orqali botni ochib, avval «Raqamni yuborish» tugmasi bilan o‘z Telegram raqamini tasdiqlaydi; familiya, ism va tug‘ilgan yil bo‘yicha qidiruv ham bor, lekin natija faqat klinikadagi telefon raqami tasdiqlangan raqam bilan bir xil bo‘lsa ochiladi (yozib yuborilgan raqam qabul qilinmaydi, har bir kirish audit logda). O‘z raqamini yuborgan bemorga yangi natijalar o‘zi keladi. Batafsil: [docs/deployment.md](docs/deployment.md) (2.4a)
+- **Oldindan yozilish** (`/admin/appointments`) va botda onlayn yozilish: avval filial, keyin shifokor va vaqt; eslatmalar Telegram yoki SMS orqali
+- **Tibbiy yozuvlar**: ko‘rik yozuvi (qoralama → imzo), shablonlar, chop etish
+- **Onlayn to‘lov** (Payme, Click) va **SMS** (Eskiz): kalitlar `.env` ga yozilgandan keyin ishlaydi
+- **Laboratoriya jurnallari**: kritik natijalar, mikrobiologiya, IFA/PZR seriyalari, harorat, yo‘q qilish, boshqa laboratoriyaga yuborish
+- **Gigiyena o‘quvi**: guruhlar, test natijalari, guvohnomalar
+- **Ikki bosqichli kirish**: xodimlar uchun autentifikator ilovasi
 - **Veb-sayt boshqaruvi** (`/admin/website`, ruxsat `WEBSITE_MANAGE`): klinika saytidagi yangiliklar/maqolalar (4 tilda, muqova rasmi, qoralama/chop etish) va bosh sahifa matnlari. Sayt alohida loyiha bo‘lib, ma'lumotni login talab qilmaydigan `/api/v1/website/*` API'dan oladi
 
 ## 2. Arxitektura
