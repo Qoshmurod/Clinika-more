@@ -6,9 +6,9 @@ import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const dir = fileURLToPath(new URL('.', import.meta.url));
-// The branches test calls every endpoint, public throttled ones too, so it goes last
-const LAST = 'branches.smoke.mjs';
-const files = [...readdirSync(dir).filter((f) => f.endsWith('.smoke.mjs') && f !== LAST).sort(), 'realtime-rooms.mjs', LAST];
+// These open branches of their own; the last one also calls every endpoint, public throttled ones too
+const LAST = ['branch-modules.smoke.mjs', 'branches.smoke.mjs'];
+const files = [...readdirSync(dir).filter((f) => f.endsWith('.smoke.mjs') && !LAST.includes(f)).sort(), 'realtime-rooms.mjs', ...LAST];
 
 const failed = files.filter((file) => spawnSync(process.execPath, [file], { cwd: dir, stdio: 'inherit' }).status !== 0);
 console.log(failed.length ? `\n${failed.length} of ${files.length} failed: ${failed.join(', ')}` : `\nAll ${files.length} smoke tests passed`);

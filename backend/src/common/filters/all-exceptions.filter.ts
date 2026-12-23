@@ -10,6 +10,8 @@ import {
   PG_INVALID_TEXT_CODES,
   PG_UNIQUE_VIOLATION,
 } from '../constants/app.constants';
+import { translateError } from '../i18n/error-messages';
+import { resolveLang } from '../i18n/i18n.util';
 
 interface ErrorBody {
   success: false;
@@ -70,9 +72,12 @@ export class AllExceptionsFilter implements ExceptionFilter {
       this.logger.error(`${request.method} ${request.url} → ${status}`, exception instanceof Error ? exception.stack : String(exception));
     }
 
+    // The app sends the interface language; a client without one (scripts, monitoring) gets the original text.
+    const accept = request.headers['accept-language'];
+    const text = accept && accept !== '*' ? translateError(resolveLang(undefined, accept), message) : message;
     const body: ErrorBody = {
       success: false,
-      error: { statusCode: status, code, message, path: request.url, timestamp: new Date().toISOString() },
+      error: { statusCode: status, code, message: text, path: request.url, timestamp: new Date().toISOString() },
     };
     if (details !== undefined) body.error.details = details;
     response.status(status).json(body);

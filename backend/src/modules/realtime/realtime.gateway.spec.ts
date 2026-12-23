@@ -14,10 +14,11 @@ const fakeServer = (rooms: string[]) => {
   return { socket, server: { in: (room: string) => (socket.rooms.has(room) ? target : nobody) } };
 };
 
-const build = (user: object | null, grants: PermissionCode[], rooms: string[]) => {
-  const manager = { getRepository: () => ({ find: async () => grants.map((permission) => ({ permission, canGrant: false })) }), query: async () => [] };
+const build = (user: object | null, grants: PermissionCode[], rooms: string[], twoFactorRequired = false) => {
+  const query = async (text: string) => (text.includes('user_two_factor') ? [{ enabled_at: null, sessions_ended_at: null, required: twoFactorRequired }] : []);
+  const manager = { getRepository: () => ({ find: async () => grants.map((permission) => ({ permission, canGrant: false })) }), query };
   const users = { findOne: async () => user, manager };
-  const gateway = new RealtimeGateway({} as never, users as never, { all: async () => [{ id: 'b1' }, { id: 'b2' }] } as never);
+  const gateway = new RealtimeGateway({} as never, users as never, { all: async () => [{ id: 'b1' }, { id: 'b2' }] } as never, { twoFactorEnabled: false } as never);
   const { socket, server } = fakeServer(rooms);
   gateway.server = server as never;
   return { gateway, socket };
@@ -54,5 +55,12 @@ describe('RealtimeGateway.syncUser', () => {
     const { gateway, socket } = build(null, [], ['board', 'user:u1']);
     await gateway.syncUser('u1');
     expect(socket.connected).toBe(false);
+  });
+
+  it('hears nothing until a mandatory authenticator app is connected', async () => {
+    const { gateway, socket } = build(staff, ['PAYMENTS_VIEW'], ['board', 'user:u1', 'perm:PAYMENTS_VIEW:b1'], true);
+    await gateway.syncUser('u1');
+    expect([...socket.rooms].sort()).toEqual(['board', 'user:u1']);
+    expect(socket.connected).toBe(true);
   });
 });

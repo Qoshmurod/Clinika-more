@@ -42,6 +42,13 @@ export class BranchDirectory {
     return branch && (await this.all()).length > 1 ? branch.name : null;
   }
 
+  /** Where to come, for messages to patients: name and address. Null while the clinic has one branch. */
+  async placeOf(id: string): Promise<string | null> {
+    const branch = await this.byId(id);
+    if (!branch || (await this.all()).length === 1) return null;
+    return [branch.name, branch.address].filter(Boolean).join(', ');
+  }
+
   changed(): void {
     this.cache = null;
   }

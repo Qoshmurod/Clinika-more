@@ -27,12 +27,15 @@ export function useNavMenu(onSelect?: () => void) {
         label: 'nav.laboratory',
         icon: 'i-lucide-test-tubes',
         to: '/admin/laboratory',
-        show: () => auth.can('SAMPLES_VIEW', 'SAMPLES_MANAGE', 'LAB_REPORTS_ENTER', 'LAB_REPORTS_APPROVE', 'LAB_TESTS_MANAGE'),
+        show: () => auth.can('SAMPLES_VIEW', 'SAMPLES_MANAGE', 'LAB_DISPOSALS_ENTER', 'LAB_REFERRALS_MANAGE', 'LAB_REPORTS_ENTER', 'LAB_REPORTS_APPROVE', 'LAB_TESTS_MANAGE', 'LAB_CRITICAL_ACKNOWLEDGE'),
       },
+      { key: 'labRegisters', label: 'nav.labRegisters', icon: 'i-lucide-notebook-text', to: '/admin/lab-registers', show: () => auth.can('LAB_FINDINGS_MANAGE', 'LAB_JOURNALS_VIEW') },
+      { key: 'hygieneTraining', label: 'nav.hygieneTraining', icon: 'i-lucide-graduation-cap', to: '/admin/hygiene-training', show: () => auth.can('HYGIENE_TRAINING_MANAGE', 'HYGIENE_TRAINING_APPROVE') },
     ],
     [{ key: 'dashboard', label: 'nav.dashboard', icon: 'i-lucide-layout-dashboard', to: '/admin', exact: true, show: () => auth.can('REPORTS_DAILY') }],
     [
       { key: 'requests', label: 'nav.requests', icon: 'i-lucide-inbox', to: '/registrar', exact: true, show: () => auth.can('APPOINTMENTS_VIEW') },
+      { key: 'appointments', label: 'nav.appointments', icon: 'i-lucide-calendar-clock', to: '/admin/appointments', show: () => auth.can('APPOINTMENTS_VIEW', 'APPOINTMENTS_MANAGE') },
       { key: 'newRegistration', label: 'nav.newRegistration', icon: 'i-lucide-clipboard-plus', to: '/registrar/checkout', show: () => auth.can('PAYMENTS_CREATE') },
       { key: 'queues', label: 'nav.queues', icon: 'i-lucide-list-ordered', to: '/admin/queues', show: () => auth.can('APPOINTMENTS_VIEW') },
     ],
@@ -60,7 +63,7 @@ export function useNavMenu(onSelect?: () => void) {
         to: '/admin/reagents',
         show: () => auth.can('REAGENTS_VIEW', 'REAGENTS_STOCK', 'REAGENTS_MANAGE'),
       },
-      { key: 'equipment', label: 'nav.equipment', icon: 'i-lucide-microscope', to: '/admin/equipment', show: () => auth.can('EQUIPMENT_VIEW', 'EQUIPMENT_MANAGE', 'QC_ENTER', 'QC_MANAGE') },
+      { key: 'equipment', label: 'nav.equipment', icon: 'i-lucide-microscope', to: '/admin/equipment', show: () => auth.can('EQUIPMENT_VIEW', 'EQUIPMENT_MANAGE', 'TEMPERATURE_ENTER', 'QC_ENTER', 'QC_MANAGE') },
       {
         key: 'labControl',
         label: 'nav.labControl',
@@ -74,6 +77,7 @@ export function useNavMenu(onSelect?: () => void) {
       { key: 'doctors', label: 'nav.doctors', icon: 'i-lucide-stethoscope', to: '/admin/doctors', show: () => auth.can('DOCTORS_VIEW') },
       { key: 'departments', label: 'nav.departments', icon: 'i-lucide-building-2', to: '/admin/departments', show: () => auth.can('SERVICES_VIEW') },
       { key: 'services', label: 'nav.services', icon: 'i-lucide-clipboard-list', to: '/admin/services', show: () => auth.can('SERVICES_VIEW') },
+      { key: 'noteTemplates', label: 'nav.noteTemplates', icon: 'i-lucide-file-text', to: '/admin/note-templates', show: () => auth.canShared('MEDICAL_TEMPLATES_MANAGE') },
       { key: 'servicePackages', label: 'nav.servicePackages', icon: 'i-lucide-package', to: '/admin/service-packages', show: () => auth.can('SERVICES_VIEW') },
     ],
     [

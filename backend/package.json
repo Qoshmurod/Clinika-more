@@ -15,6 +15,7 @@
     "migration:run:prod": "typeorm -d dist/database/data-source.js migration:run",
     "seed": "ts-node --transpile-only src/database/seeds/run-seed.ts",
     "seed:prod": "node dist/database/seeds/run-seed.js",
+    "seed:demo:prod": "node dist/database/seeds/run-demo.js",
     "lint": "tsc --noEmit -p tsconfig.json",
     "test": "jest"
   },

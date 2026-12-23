@@ -13,9 +13,11 @@ import { runAsSystem } from '../../common/branch-scope/branch-scope';
 import { WS_NAMESPACE, WS_ROOMS } from '../../common/constants/app.constants';
 import { UserStatus } from '../../common/constants/enums';
 import { PERMISSION_CODES } from '../../common/permissions/permissions.catalog';
+import { TelegramNotifier } from '../../common/notifications/telegram-notifier';
 import { JwtAccessPayload } from '../../common/types/auth.types';
 import { BranchDirectory } from '../branches/branch-directory.service';
 import { resolveUserAccess, USER_ACCESS_RELATIONS } from '../permissions/user-access';
+import { issuedBefore, loadTwoFactorState } from '../two-factor/two-factor-state';
 import { User } from '../users/entities/user.entity';
 import { roomsFor } from './realtime-rooms';
 
@@ -36,6 +38,7 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
     private readonly jwt: JwtService,
     @InjectRepository(User) private readonly users: Repository<User>,
     private readonly branches: BranchDirectory,
+    private readonly telegram: TelegramNotifier,
   ) {}
 
   afterInit(): void {
@@ -57,8 +60,9 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
       const payload = await this.jwt.verifyAsync<JwtAccessPayload>(token);
       const user = await this.users.findOne({ where: { id: payload.sub }, relations: { doctor: true, ...USER_ACCESS_RELATIONS } });
       if (!user || user.status !== UserStatus.ACTIVE) return;
-      const access = await resolveUserAccess(this.users.manager, user);
-      await client.join(roomsFor(user, access.permissions));
+      const twoFactor = await loadTwoFactorState(this.users.manager, user, this.telegram.twoFactorEnabled);
+      if (issuedBefore(payload, twoFactor.sessionsEndedAt)) return;
+      await client.join(await this.roomsOf(user, twoFactor.setupRequired));
       client.data.userId = user.id;
     } catch {
       // Invalid/expired token → socket stays anonymous (board only).
@@ -75,8 +79,8 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
     if (!this.server) return;
     const user = await this.users.findOne({ where: { id: userId }, relations: { doctor: true, ...USER_ACCESS_RELATIONS } });
     if (!user || user.status !== UserStatus.ACTIVE) return this.disconnectUser(userId);
-    const access = await resolveUserAccess(this.users.manager, user);
-    const allowed = roomsFor(user, access.permissions);
+    const twoFactor = await loadTwoFactorState(this.users.manager, user, this.telegram.twoFactorEnabled);
+    const allowed = await this.roomsOf(user, twoFactor.setupRequired);
     // The account may have moved between branches: leave the rooms of all of them
     const branchIds = [null, ...(await this.branches.all()).map((b) => b.id)];
     const stale = branchIds.flatMap((id) => PERMISSION_CODES.map((code) => WS_ROOMS.perm(code, id)));
@@ -84,6 +88,12 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
     const sockets = this.server.in(WS_ROOMS.user(userId));
     sockets.socketsLeave(stale.filter((room) => !allowed.includes(room)));
     sockets.socketsJoin(allowed);
+  }
+
+  /** Until a mandatory authenticator app is connected, a socket hears nothing but its own user room. */
+  private async roomsOf(user: User, setupRequired: boolean): Promise<string[]> {
+    if (setupRequired) return [WS_ROOMS.user(user.id)];
+    return roomsFor(user, (await resolveUserAccess(this.users.manager, user)).permissions);
   }
 
   disconnectUser(userId: string): void {

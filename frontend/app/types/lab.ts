@@ -1,3 +1,5 @@
+import type { CriticalAlert } from './critical'
+import type { ExternalSource } from './referral'
 /** API types of the laboratory features (samples, structured results, equipment, control). */
 
 export interface UserRef {
@@ -257,6 +259,7 @@ export interface LabSampleView {
   labResultId: string | null
   replacesSampleId: string | null
   rejectionNotifiedAt: string | null
+  disposal: { id: string; number: number; disposedAt: string } | null
   turnaroundMinutes: number | null
 }
 export type SampleObjectKind = 'WATER' | 'FOOD' | 'AIR' | 'SWAB' | 'STERILITY' | 'OTHER'
@@ -330,12 +333,25 @@ export interface LabTestView {
   unit: string | null
   resultType: LabResultType
   options: string[]
+  positiveAnswers: string[]
   decimals: number
+  deltaPercent: number | null
+  deltaAbsolute: number | null
+  deltaDays: number | null
+  deltaAnswer: boolean
   method: string | null
   sortOrder: number
   isActive: boolean
   ranges: LabTestRange[]
   services: { id: string; name: string }[]
+}
+export interface PreviousValue {
+  reportId: string
+  date: string
+  valueNumeric: number | null
+  valueText: string | null
+  unit: string | null
+  limits: { percent: number | null; absolute: number | null; answer: boolean } | null
 }
 export interface LabReportValueView {
   id: string
@@ -352,12 +368,34 @@ export interface LabReportValueView {
   refHigh: number | null
   refText: string | null
   flag: ResultFlag | null
+  /** Only when one report is opened. */
+  previous?: PreviousValue | null
+}
+export type SensitivityCategory = 'S' | 'I' | 'R'
+export interface MicrobiologyCatalog {
+  organisms: { id: string; name: string; isActive: boolean; isReportable: boolean; antibioticIds: string[] }[]
+  antibiotics: { id: string; name: string; isActive: boolean }[]
+}
+export interface IsolateView {
+  organismId: string
+  organismName: string
+  quantity: string | null
+  note: string | null
+  sensitivities: { antibioticId: string; antibioticName: string; zoneMm: number | null; mic: string | null; category: SensitivityCategory | null }[]
 }
 export interface LabReportView {
   id: string
   status: LabReportStatus
   title: string
   conclusion: string | null
+  isPreliminary: boolean
+  sensitivityStandard: string | null
+  isolates: IsolateView[]
+  preliminaries: { id: string; issuedAt: string; approvedBy: UserRef | null }[]
+  /** ELISA / PCR runs the answers came from. */
+  runs: { runId: string; runNumber: string; testId: string; assayName: string; kitLot: string | null; day: string; answer: string }[]
+  external: ExternalSource[]
+  critical: Pick<CriticalAlert, 'id' | 'state' | 'items' | 'events'> | null
   patient: LabPatientRef
   queueTicket: { id: string; ticketNumber: string; queueDate: string; doctorId: string | null } | null
   values: LabReportValueView[]
@@ -480,6 +518,8 @@ export interface StageStopList {
     patient: string
     quantity: number
     service: { id: string; name: string; code: string }
+    /** another laboratory does it: without a mark no stage is counted */
+    sentOut: boolean
     /** null = every stage done */
     stop: { stage: number; reason: string | null; by: UserRef | null; at: string } | null
   }[]
@@ -568,6 +608,7 @@ export interface TestProtocolView {
   testedTo: string | null
   note: string | null
   values: ProtocolValueView[]
+  external: ExternalSource[]
   services: (LinkedServiceRow & { name: string; code: string; day: string; stages: { position: number; name: string }[] })[]
   createdBy: UserRef | null
   submittedAt: string | null

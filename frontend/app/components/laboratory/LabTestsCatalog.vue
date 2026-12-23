@@ -93,6 +93,7 @@ async function saveMap() {
       </table>
     </PageSection>
     <RequirementSets v-if="auth.can('LAB_TESTS_MANAGE', 'LAB_REPORTS_ENTER', 'LAB_REPORTS_APPROVE')" />
+    <MicrobiologyCatalog v-if="auth.can('LAB_TESTS_MANAGE', 'LAB_REPORTS_ENTER', 'LAB_REPORTS_APPROVE')" />
     <LabTestModal v-model:open="modalOpen" :test="editing" @saved="load" />
     <UModal v-model:open="mapOpen" :title="t('laboratory.tests.serviceTests')" :description="t('laboratory.tests.serviceTestsHint')">
       <template #body>

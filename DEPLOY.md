@@ -39,6 +39,8 @@ It has no `.env` file. Keep the one already on your server.
 | `SECURITY_TELEGRAM_BOT_TOKEN`, `SECURITY_TELEGRAM_CHAT_ID` | 2FA login code for the super admin; lockout, contract and low-stock alerts | login without a code, no alerts |
 | `SECURITY_2FA_ENABLED` | `false` turns off only the login code | default `true` |
 | `TELEGRAM_BOT_TOKEN` | patient bot that sends lab results | bot off |
+| `ESKIZ_*`, `SMS_*` | SMS to patients, see `docs/sms.md` | SMS off |
+| `PAYME_*`, `CLICK_*` | online payments, see `docs/online-payments.md` | provider off |
 
 After changing them: `docker compose $C up -d backend`.
 The scripts in `deploy-tools/` set these from PowerShell on your PC

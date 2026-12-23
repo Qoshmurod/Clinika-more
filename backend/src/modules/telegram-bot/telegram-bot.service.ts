@@ -6,6 +6,7 @@ import { Subscription } from 'rxjs';
 import { DataSource, In } from 'typeorm';
 import { runAsSystem } from '../../common/branch-scope/branch-scope';
 import { AppConfig } from '../../config/configuration';
+import { AppointmentEvents } from '../appointments/appointment.events';
 import { Department } from '../departments/entities/department.entity';
 import { LabResultsService } from '../lab-results/lab-results.service';
 import { LabResultEvents, RetractedResult } from '../lab-results/lab-result.events';
@@ -14,6 +15,9 @@ import { RejectedSampleEvent, SampleEvents } from '../lab-samples/sample.events'
 import { SettingsService } from '../settings/settings.service';
 import { BotDataService } from './bot-data.service';
 import { BotConversation } from './bot-conversation';
+import { BookingConversation } from './booking-conversation';
+import { BookingNotices } from './booking-notices';
+import { BotSessionStore } from './bot-session.store';
 import { botText } from './bot.texts';
 import type { BotLang } from './entities/telegram-chat.entity';
 
@@ -34,12 +38,13 @@ export interface ReceiptInvite {
 const RESTART_DELAY_MS = 30_000;
 const BOT_TOKEN_FORMAT = /^\d+:[\w-]{30,}$/;
 const SWEEP_INTERVAL_MS = 5 * 60_000;
+const REMINDER_INTERVAL_MS = 5 * 60_000;
 
 const errorText = (err: unknown): string => (err instanceof GrammyError ? `${err.error_code} ${err.description}` : err instanceof Error ? err.message : String(err));
 
 /**
  * Runs the lab results bot (long polling, so no public URL is needed) when TELEGRAM_BOT_TOKEN is set, and delivers new
- * results to verified chats. Nothing here may fail an HTTP request or the app start: errors are logged and retried.
+ * results, booking notices and reminders to verified chats. Nothing here may fail an HTTP request or the app start: errors are logged and retried.
  */
 @Injectable()
 export class TelegramBotService implements OnApplicationBootstrap, OnModuleDestroy {
@@ -50,6 +55,7 @@ export class TelegramBotService implements OnApplicationBootstrap, OnModuleDestr
   private stopping = false;
   private readonly subscriptions: Subscription[] = [];
   private sweepTimer: NodeJS.Timeout | null = null;
+  private reminderTimer: NodeJS.Timeout | null = null;
   private qrCache: ReceiptInvite | null = null;
 
   constructor(
@@ -61,8 +67,12 @@ export class TelegramBotService implements OnApplicationBootstrap, OnModuleDestr
     private readonly sampleEvents: SampleEvents,
     private readonly samples: LabSamplesService,
     private readonly labResults: LabResultsService,
+    private readonly appointmentEvents: AppointmentEvents,
+    private readonly bookingNotices: BookingNotices,
+    sessions: BotSessionStore,
+    booking: BookingConversation,
   ) {
-    this.conversation = new BotConversation(data, settings);
+    this.conversation = new BotConversation(data, settings, sessions, booking);
   }
 
   onApplicationBootstrap(): void {
@@ -85,9 +95,12 @@ export class TelegramBotService implements OnApplicationBootstrap, OnModuleDestr
       this.events.onCreated((id) => runAsSystem(() => this.deliver(id))),
       this.events.onDeleted((r) => this.retract(r)),
       this.sampleEvents.onRejected((e) => this.notifyRejected(e)),
+      this.appointmentEvents.onChange((c) => runAsSystem(() => this.bookingNotices.changed(bot, c))),
     );
     this.sweepTimer = setInterval(() => this.conversation.sweep(), SWEEP_INTERVAL_MS);
     this.sweepTimer.unref();
+    this.reminderTimer = setInterval(() => void runAsSystem(() => this.bookingNotices.remind(bot)), REMINDER_INTERVAL_MS);
+    this.reminderTimer.unref();
     this.logger.log('Lab results bot: connecting to Telegram…');
     void this.run(bot);
   }
@@ -96,6 +109,7 @@ export class TelegramBotService implements OnApplicationBootstrap, OnModuleDestr
     this.stopping = true;
     this.subscriptions.forEach((s) => s.unsubscribe());
     if (this.sweepTimer) clearInterval(this.sweepTimer);
+    if (this.reminderTimer) clearInterval(this.reminderTimer);
     if (this.bot?.isRunning()) await this.bot.stop().catch(() => undefined);
   }
 
@@ -140,10 +154,10 @@ export class TelegramBotService implements OnApplicationBootstrap, OnModuleDestr
     }
   }
 
-  /** A payment became fully paid: its visits' released results that waited for it go out now (fire and forget). */
+  /** A payment became fully paid: its visits' released results that waited for it go out now, by the bot and by SMS (fire and forget). */
   deliverPaid(paymentId: string): void {
     void runAsSystem(async () => {
-      for (const id of await this.labResults.releasedOfPayment(paymentId)) await this.deliver(id);
+      for (const id of await this.labResults.releasedOfPayment(paymentId)) this.events.emitCreated(id);
     }).catch((err: unknown) => this.logger.warn(`Paid results of payment ${paymentId} not delivered: ${errorText(err)}`));
   }
 

@@ -45,9 +45,10 @@ function shiftMonth(by: number) {
 
 const range = (r: { dateFrom: string; dateTo: string }) => `${formatDate(r.dateFrom)} – ${formatDate(r.dateTo)}`
 const monthName = (m: string) => {
-  const tag = locale.value === 'uz-cyrl' ? 'uz-Cyrl' : locale.value
+  // Browsers ship no Uzbek month names and print "2026 M12"
+  if (locale.value.startsWith('uz')) return `${t(`labControl.balance.months.${Number(m.slice(5, 7)) - 1}`)} ${m.slice(0, 4)}`
   try {
-    return new Intl.DateTimeFormat(tag, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${m}-01T00:00:00Z`))
+    return new Intl.DateTimeFormat(locale.value, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${m}-01T00:00:00Z`))
   } catch {
     return m
   }

@@ -32,6 +32,12 @@ export interface KioskUpdatedEvent {
   status: KioskRequestStatus;
 }
 
+/** `raised`: a new critical value; otherwise an alert was acknowledged or changed. */
+export interface LabCriticalEvent {
+  id: string;
+  raised: boolean;
+}
+
 export interface PaymentUpdatedEvent {
   id: string;
   status: PaymentStatus;

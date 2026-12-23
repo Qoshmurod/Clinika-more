@@ -22,6 +22,7 @@ const { warning: idleWarning, secondsLeft: idleSeconds, stay: idleStay, logoutNo
   <div class="fixed inset-0 flex flex-col">
     <ContactPanel v-if="settingsStore.contactPanel" :panel="settingsStore.contactPanel" />
     <UpdateBanner v-if="auth.canShared('SYSTEM_UPDATE')" />
+    <CriticalBanner v-if="auth.can('LAB_CRITICAL_ACKNOWLEDGE') || auth.hasRole('DOCTOR')" />
     <UDashboardGroup class="relative! inset-auto! min-h-0 flex-1" unit="rem" storage="local" storage-key="shifoxona-dashboard">
     <UDashboardSidebar
       id="main"

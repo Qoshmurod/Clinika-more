@@ -31,7 +31,8 @@ const tab = computed({
 
 <template>
   <AppPage :title="t('nav.labControl')" :description="t('labControl.subtitle')">
-    <UTabs v-model="tab" :items="tabs" :content="false" class="mb-4" />
+    <!-- Nine tabs do not fit a laptop: scroll them instead of cutting the names -->
+    <UTabs v-model="tab" :items="tabs" :content="false" class="mb-4" :ui="{ list: 'overflow-x-auto', trigger: 'shrink-0 grow' }" />
     <AnalyzerCounts v-if="tab === 'counts'" />
     <AnalyzerReconciliation v-else-if="tab === 'reconciliation'" />
     <ReagentUsage v-else-if="tab === 'usage'" />

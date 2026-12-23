@@ -7,11 +7,13 @@ import { AppConfig } from '../../config/configuration';
 import { durationToSeconds } from '../../common/utils/duration.util';
 import { LoginHistoryModule } from '../login-history/login-history.module';
 import { User } from '../users/entities/user.entity';
+import { TwoFactorModule } from '../two-factor/two-factor.module';
 import { UsersModule } from '../users/users.module';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { LoginChallenge } from './entities/login-challenge.entity';
 import { RefreshToken } from './entities/refresh-token.entity';
+import { TwoFactorController } from './two-factor.controller';
 import { JwtStrategy } from './strategies/jwt.strategy';
 
 @Module({
@@ -27,8 +29,9 @@ import { JwtStrategy } from './strategies/jwt.strategy';
     TypeOrmModule.forFeature([User, RefreshToken, LoginChallenge]),
     LoginHistoryModule,
     UsersModule,
+    TwoFactorModule,
   ],
-  controllers: [AuthController],
+  controllers: [AuthController, TwoFactorController],
   providers: [AuthService, JwtStrategy],
   exports: [AuthService, JwtModule],
 })

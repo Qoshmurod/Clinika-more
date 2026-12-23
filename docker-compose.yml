@@ -19,6 +19,8 @@ x-backend-env: &backend-env
   SECURITY_TELEGRAM_BOT_TOKEN: ${SECURITY_TELEGRAM_BOT_TOKEN:-}
   SECURITY_TELEGRAM_CHAT_ID: ${SECURITY_TELEGRAM_CHAT_ID:-}
   SECURITY_2FA_ENABLED: ${SECURITY_2FA_ENABLED:-true}
+  # Encrypts staff authenticator secrets (empty = derived from JWT_REFRESH_SECRET)
+  TWO_FACTOR_ENCRYPTION_KEY: ${TWO_FACTOR_ENCRYPTION_KEY:-}
   RUN_MIGRATIONS: ${RUN_MIGRATIONS:-true}
   RUN_SEED: ${RUN_SEED:-true}
   DATABASE_HOST: postgres
@@ -46,6 +48,21 @@ x-backend-env: &backend-env
   SEED_DEMO_DATA: ${SEED_DEMO_DATA:-true}
   # Lab results Telegram bot (@BotFather token); empty = the bot is off
   TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+  # SMS through Eskiz (docs/sms.md); empty = off
+  ESKIZ_EMAIL: ${ESKIZ_EMAIL:-}
+  ESKIZ_PASSWORD: ${ESKIZ_PASSWORD:-}
+  ESKIZ_FROM: ${ESKIZ_FROM:-4546}
+  SMS_TEST_MODE: ${SMS_TEST_MODE:-true}
+  SMS_TEST_PHONE: ${SMS_TEST_PHONE:-}
+  # Online payments (docs/online-payments.md); empty = off
+  PAYME_MERCHANT_ID: ${PAYME_MERCHANT_ID:-}
+  PAYME_KEY: ${PAYME_KEY:-}
+  PAYME_TEST_MODE: ${PAYME_TEST_MODE:-false}
+  PAYME_TEST_KEY: ${PAYME_TEST_KEY:-}
+  PAYME_FISCAL: ${PAYME_FISCAL:-false}
+  CLICK_MERCHANT_ID: ${CLICK_MERCHANT_ID:-}
+  CLICK_SERVICE_ID: ${CLICK_SERVICE_ID:-}
+  CLICK_SECRET_KEY: ${CLICK_SECRET_KEY:-}
 
 services:
   postgres:

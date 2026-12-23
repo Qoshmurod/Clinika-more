@@ -27,6 +27,7 @@ export const QUEUE_BOARD_LIMITS = { CURRENT: 12, WAITING: 20 } as const;
 
 export const PG_UNIQUE_VIOLATION = '23505';
 export const PG_FOREIGN_KEY_VIOLATION = '23503';
+export const PG_EXCLUSION_VIOLATION = '23P01';
 export const PG_DEADLOCK_DETECTED = '40P01';
 /** invalid_byte_sequence_for_encoding (NUL byte or bad UTF-8 in a text value) and untranslatable_character. */
 export const PG_INVALID_TEXT_CODES: readonly string[] = ['22021', '22P05'];
@@ -45,6 +46,7 @@ export const WS_EVENTS = {
   KIOSK_NEW: 'kiosk:new',
   KIOSK_UPDATED: 'kiosk:updated',
   PAYMENT_UPDATED: 'payment:updated',
+  LAB_CRITICAL: 'lab:critical',
 } as const;
 
 /** A socket joins `perm:<CODE>` for each effective permission (super admin → all), plus its user / doctor rooms. */
@@ -67,6 +69,7 @@ export const ERROR_CODES = {
   TOO_MANY_REQUESTS: 'TOO_MANY_REQUESTS',
   INTERNAL_ERROR: 'INTERNAL_ERROR',
   PASSWORD_CHANGE_REQUIRED: 'PASSWORD_CHANGE_REQUIRED',
+  TWO_FACTOR_SETUP_REQUIRED: 'TWO_FACTOR_SETUP_REQUIRED',
   PAYLOAD_TOO_LARGE: 'PAYLOAD_TOO_LARGE',
   BRANCH_REQUIRED: 'BRANCH_REQUIRED',
   BRANCH_FORBIDDEN: 'BRANCH_FORBIDDEN',

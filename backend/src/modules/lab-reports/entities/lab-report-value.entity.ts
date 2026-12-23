@@ -57,6 +57,10 @@ export class LabReportValue {
   @Column({ type: 'varchar', length: 2, nullable: true })
   flag: ResultFlag | null;
 
+  /** Set at approval: the answer was in the test's `positiveAnswers`. */
+  @Column({ default: false })
+  isPositive: boolean;
+
   @Column({ type: 'int', default: 0 })
   sortOrder: number;
 }

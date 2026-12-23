@@ -69,6 +69,9 @@ export type PermissionCode =
   | 'PATIENTS_NAME_EDIT'
   | 'PATIENTS_DELETE'
   | 'PATIENTS_IMPORT'
+  | 'MEDICAL_RECORDS_VIEW'
+  | 'MEDICAL_RECORDS_VIEW_ALL'
+  | 'MEDICAL_TEMPLATES_MANAGE'
   | 'APPOINTMENTS_VIEW'
   | 'APPOINTMENTS_MANAGE'
   | 'QUEUE_RESTORE'
@@ -95,11 +98,17 @@ export type PermissionCode =
   | 'FEEDBACK_VIEW'
   | 'SAMPLES_VIEW'
   | 'SAMPLES_MANAGE'
+  | 'LAB_DISPOSALS_ENTER'
+  | 'LAB_REFERRALS_MANAGE'
   | 'LAB_TESTS_MANAGE'
   | 'LAB_REPORTS_ENTER'
   | 'LAB_REPORTS_APPROVE'
+  | 'LAB_CRITICAL_ACKNOWLEDGE'
+  | 'LAB_FINDINGS_MANAGE'
+  | 'LAB_JOURNALS_VIEW'
   | 'EQUIPMENT_VIEW'
   | 'EQUIPMENT_MANAGE'
+  | 'TEMPERATURE_ENTER'
   | 'QC_ENTER'
   | 'QC_MANAGE'
   | 'ANALYZER_COUNTS_ENTER'
@@ -108,6 +117,8 @@ export type PermissionCode =
   | 'INVENTORY_COUNT'
   | 'REAGENT_WRITEOFF_APPROVE'
   | 'CONTROL_RUNS_ENTER'
+  | 'HYGIENE_TRAINING_MANAGE'
+  | 'HYGIENE_TRAINING_APPROVE'
 export type UserStatus = 'ACTIVE' | 'INACTIVE' | 'BLOCKED'
 export type Gender = 'MALE' | 'FEMALE'
 export type PaymentMethod = 'CASH' | 'CARD' | 'TRANSFER' | 'CONTRACT'
@@ -139,6 +150,8 @@ export type AuditAction =
   | 'UPLOAD'
   | 'SYSTEM_UPDATE'
   | 'BOT_ACCESS'
+  | 'VIEW'
+  | 'SIGN'
 export type ReportPeriod = 'daily' | 'weekly' | 'monthly' | 'yearly'
 export type ExportFormat = 'xlsx' | 'pdf'
 export type ReportType = 'payments' | 'patients' | 'services' | 'doctors' | 'queues' | 'audit' | 'login-history'
@@ -177,6 +190,8 @@ export const AUDIT_ACTIONS: AuditAction[] = [
   'UPLOAD',
   'SYSTEM_UPDATE',
   'BOT_ACCESS',
+  'VIEW',
+  'SIGN',
 ]
 export const WEEKDAYS = ['1', '2', '3', '4', '5', '6', '7'] as const
 export type Weekday = (typeof WEEKDAYS)[number]
@@ -251,6 +266,9 @@ export interface User {
   profession: string | null
   avatar: string | null
   mustChangePassword: boolean
+  /** Only in the person's own data and for super admins. */
+  twoFactorEnabled?: boolean
+  mustSetupTwoFactor?: boolean
   lastLoginAt: string | null
   createdAt: string
   updatedAt: string
@@ -360,6 +378,9 @@ export interface Service {
   description: string | null
   isActive: boolean
   unit?: string
+  /** MXIK (IKPU) and package codes for fiscal receipts. */
+  fiscalCode?: string | null
+  fiscalPackageCode?: string | null
   doctors?: Doctor[]
   createdAt: string
   updatedAt: string
@@ -514,6 +535,40 @@ export interface Payment {
   editReason: string | null
 }
 
+export type OnlineProvider = 'PAYME' | 'CLICK'
+
+/** GET /payments/:id/online */
+export interface OnlinePaymentView {
+  /** Providers that are switched on. */
+  providers: OnlineProvider[]
+  /** Payme runs with its test key: no real money. */
+  test: boolean
+  amount: number
+  /** null = the patient can pay online now. */
+  blocked: 'CLOSED' | 'PAID' | 'CONTRACT' | 'PENDING' | null
+  transactions: {
+    id: string
+    provider: OnlineProvider
+    externalId: string
+    amount: number
+    /** 1 started, 2 paid, -1 cancelled, -2 refunded */
+    state: 1 | 2 | -1 | -2
+    isTest: boolean
+    createdAt: string
+    performedAt: string | null
+    cancelledAt: string | null
+    /** Fiscal receipts reported by the provider. */
+    fiscal: { type: 'PERFORM' | 'CANCEL'; statusCode: number | null; message: string | null; receiptId: string | null; terminalId: string | null; fiscalSign: string | null; url: string | null }[]
+  }[]
+}
+
+/** POST /payments/:id/online/links */
+export interface OnlineLink {
+  provider: OnlineProvider
+  url: string
+  qr: string
+}
+
 /** PATCH /payments/:id — omitted fields stay as they are. */
 export interface EditPaymentDto {
   reason: string
@@ -549,6 +604,8 @@ export interface QueueTicket {
   calledCount: number
   startedAt: string | null
   completedAt: string | null
+  /** Booked time when the patient came by appointment. */
+  appointmentAt: string | null
   createdAt: string
 }
 
@@ -560,9 +617,6 @@ export interface Visit {
   status: VisitStatus
   startedAt: string
   endedAt: string | null
-  complaint: string | null
-  diagnosis: string | null
-  notes: string | null
 }
 
 export interface AuditLog {
@@ -627,11 +681,27 @@ export interface SystemSettings {
   feedbackEnabled: boolean
   resultsRequirePayment: boolean
   suspiciousActionAlerts: boolean
+  criticalResultTelegram: boolean
+  disposalNeedsConfirmation: boolean
   analyzerGapTolerance: number
   inventoryGapAlertPercent: number
   reagentTwoPersonControl: boolean
+  smsResultReady: boolean
+  smsResultText: string
+  smsAppointmentReminder: boolean
+  smsReminderText: string
   labAccreditation: string
   requisites: ClinicRequisites
+}
+
+/** GET /sms/status: messages of the last 7 days. */
+export interface SmsOverview {
+  state: 'OFF' | 'TEST' | 'ON'
+  sent: number
+  delivered: number
+  failed: number
+  queued: number
+  lastError: { at: string; error: string } | null
 }
 
 export interface ClinicRequisites {
@@ -746,11 +816,42 @@ export interface AuthResponse {
   user: User
 }
 
-/** /auth/login for the super admin: the code sent to Telegram is asked next (POST /auth/login/verify). */
+/** /auth/login when a code is asked next (POST /auth/login/verify): from the authenticator app, or sent to Telegram. */
 export interface TwoFactorChallenge {
   twoFactorRequired: true
   challengeId: string
   expiresIn: number
+  method: 'APP' | 'TELEGRAM'
+  /** The super admin may ask for a Telegram code instead (POST /auth/login/telegram). */
+  telegramAvailable: boolean
+}
+
+export interface TwoFactorStatus {
+  available: boolean
+  enabled: boolean
+  enabledAt: string | null
+  required: boolean
+  setupRequired: boolean
+  recoveryCodesLeft: number
+}
+
+export interface TwoFactorSetupData {
+  key: string
+  uri: string
+  qr: string
+  expiresInMinutes: number
+}
+
+export interface TwoFactorEnabled {
+  session: AuthResponse
+  recoveryCodes: string[]
+}
+
+export interface TwoFactorPolicy {
+  accountTypes: ('SUPER_ADMIN' | 'STAFF' | 'DOCTOR')[]
+  roleIds: string[]
+  coverage: { accountType: 'SUPER_ADMIN' | 'STAFF' | 'DOCTOR'; roleId: string | null; total: number; enabled: number }[]
+  serverTime: string
 }
 
 export type LoginResponse = AuthResponse | TwoFactorChallenge
@@ -776,6 +877,8 @@ export interface CreateKioskRequestDto {
 export interface CheckoutDto {
   idempotencyKey: string
   kioskRequestId?: string
+  /** Today's appointment the patient came for. */
+  appointmentId?: string
   patientId?: string
   patient?: CreatePatientDto
   items: { serviceId: string; doctorId: string; measure?: number; receivedAmount?: number }[]
@@ -819,6 +922,8 @@ export interface Receipt {
   /** Lab results bot link + its QR (PNG data URL); null while the bot is off or nothing on it issues a result. */
   telegramBotUrl: string | null
   telegramQr: string | null
+  /** Fiscal receipts of the money paid online; the QR holds the tax authority's address. */
+  fiscal?: { url: string; qr: string }[]
 }
 
 export interface CheckoutResult {
@@ -1024,6 +1129,7 @@ export interface ServerToClientEvents {
   'kiosk:new': (e: KioskNewEvent) => void
   'kiosk:updated': (e: KioskUpdatedEvent) => void
   'payment:updated': (e: PaymentUpdatedEvent) => void
+  'lab:critical': (e: { id: string; raised: boolean }) => void
 }
 
 // ───────────── System update ─────────────
@@ -1153,6 +1259,8 @@ export interface LabResult {
   createdAt: string
   /** Telegram chats the file reached / failed to reach. */
   delivery: { sent: number; failed: number }
+  /** SMS notice "your result is ready"; null = none was sent. */
+  sms?: 'SENT' | 'DELIVERED' | 'FAILED' | null
   verifyCode?: string
   /** Null: waiting for the lab head's approval. */
   releasedAt?: string | null

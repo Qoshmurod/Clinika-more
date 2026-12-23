@@ -22,7 +22,7 @@ export interface ApiResult<T> {
   meta?: PageMeta
 }
 
-const NO_REFRESH_PATHS = ['/auth/login', '/auth/login/verify', '/auth/refresh']
+const NO_REFRESH_PATHS = ['/auth/login', '/auth/login/verify', '/auth/login/telegram', '/auth/refresh']
 
 function cleanQuery(query?: QueryParams): Record<string, string | number | boolean> | undefined {
   if (!query) return undefined
@@ -78,7 +78,9 @@ export function useApi() {
   function errorMessage(err: ApiError): { title: string; description?: string } {
     const t = nuxtApp.$i18n.t
     const key = `errors.${err.code}`
-    const title = nuxtApp.$i18n.te(key) ? t(key) : t('errors.INTERNAL_ERROR')
+    // A refusal without its own text here: the API already explains it in the interface language
+    const refused = err.statusCode >= 400 && err.statusCode < 500 && err.message
+    const title = nuxtApp.$i18n.te(key) ? t(key) : refused || t('errors.INTERNAL_ERROR')
     let description: string | undefined
     if (err.code === 'VALIDATION_ERROR' && err.validationMessages.length) {
       description = err.validationMessages.join('; ')
@@ -145,6 +147,10 @@ export function useApi() {
       if (err.code === 'PASSWORD_CHANGE_REQUIRED' && router.currentRoute.value.path !== '/change-password') {
         if (auth.user) auth.setUser({ ...auth.user, mustChangePassword: true })
         await router.push('/change-password')
+      }
+      if (err.code === 'TWO_FACTOR_SETUP_REQUIRED' && router.currentRoute.value.path !== '/two-factor') {
+        if (auth.user) auth.setUser({ ...auth.user, mustSetupTwoFactor: true })
+        await router.push('/two-factor')
       }
       if (err.statusCode === 403 && err.code === 'FORBIDDEN' && path !== '/auth/me' && auth.isAuthenticated) {
         // Permissions may have been revoked: re-read them and leave the page if it is no longer allowed.

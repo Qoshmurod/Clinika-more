@@ -9,5 +9,6 @@ import { SamplingActsService } from './sampling-acts.service';
   imports: [LabSamplesModule],
   controllers: [SamplingActsController],
   providers: [SamplingActsService, SamplingActPdfService],
+  exports: [SamplingActsService],
 })
 export class SamplingActsModule {}

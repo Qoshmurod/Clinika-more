@@ -110,13 +110,26 @@ Backend `trust proxy` yoqilgan — login tarixidagi IP `X-Forwarded-For`dan olin
 
 Bot fayllarni Telegram chatiga yuboradi, ya’ni ular Telegram serverlarida ham saqlanadi — shaxsiy ma’lumotlar bo‘yicha talablarni klinika huquqshunosi bilan tekshiring.
 
+### 2.4b Ikki bosqichli kirish
+
+- Yangi muhit o‘zgaruvchisi **shart emas**. Ixtiyoriy `TWO_FACTOR_ENCRYPTION_KEY` (kamida 32 belgi, `openssl rand -hex 32`) ilova kalitlarini shifrlaydi; bo‘sh bo‘lsa, kalit `JWT_REFRESH_SECRET` dan olinadi. Uni keyin ham qo‘shsa bo‘ladi.
+- `JWT_REFRESH_SECRET` almashsa (va alohida kalit yozilmagan bo‘lsa), xodimlar ilovani qayta ulashi kerak. Zaxirani boshqa serverda tiklaganda ham shu qiymatlar bir xil bo‘lsin.
+- **Server soati to‘g‘ri bo‘lishi shart**: kodlar vaqtga bog‘liq. `timedatectl` da `System clock synchronized: yes` chiqsin, aks holda `sudo timedatectl set-ntp true`.
+- Yagona super administrator telefoni va tiklash kodlarini yo‘qotsa, serverda (`C` 2.5-bo‘limda):
+  ```bash
+  $C exec backend node dist/database/reset-two-factor.js <login>
+  ```
+  Ilova uziladi va seanslar yopiladi; parol o‘zgarmaydi.
+
 ### 2.5 Backup
+
+**Avtomatik zaxira 3.3-bo‘limda** (`deploy/setup-jobs.sh`). Quyida bir martalik qo‘lda nusxa olish.
 
 Production'da `docker compose` buyruqlariga override va env fayl qo‘shiladi (`C` o‘zgaruvchisi, 3.3-bo‘lim):
 
 ```bash
 C="docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.production"
-# kunlik backup (cron'ga qo‘ying); POSTGRES_USER / POSTGRES_DB konteynerning o‘z muhitidan olinadi
+# qo‘lda nusxa; POSTGRES_USER / POSTGRES_DB konteynerning o‘z muhitidan olinadi
 $C exec -T postgres sh -c 'pg_dump -Fc -U "$POSTGRES_USER" "$POSTGRES_DB"' > backup_$(date +%F).dump
 # tiklash (avval backend/frontend to‘xtatiladi)
 $C stop backend frontend
@@ -124,7 +137,7 @@ $C exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --cl
 $C up -d
 ```
 
-Avto-yangilanish agenti har yangilanishdan oldin o‘zi `pg_dump` oladi (`deploy/backups`, 3.2-bo‘lim); yuqoridagi kunlik backup unga qo‘shimcha. Dev'da (`docker compose ...` override'siz) `-U shifoxona` ham ishlaydi.
+Avto-yangilanish agenti har yangilanishdan oldin o‘zi `pg_dump` oladi (`deploy/backups`, 3.2-bo‘lim); kunlik zaxira unga qo‘shimcha. Dev'da (`docker compose ...` override'siz) `-U shifoxona` ham ishlaydi.
 
 ### 2.6 Migratsiyalar
 
@@ -141,12 +154,14 @@ Konteyner restart bo‘lganda yangi migratsiyalar avtomatik qo‘llanadi (`RUN_M
 ### 2.7 Tekshiruv ro‘yxati
 
 - [ ] Barcha secret'lar almashtirilgan, `.env.production` git'da emas
+- [ ] Server soati sinxron (`timedatectl`), ikki bosqichli kirish shunga bog‘liq
 - [ ] HTTPS yoqilgan, `CORS_ORIGINS` faqat prod domen
 - [ ] admin01 / panel01 parollari birinchi kirishda almashtirilgan
-- [ ] Postgres backup cron sozlangan (yoki avto-yangilanish zaxiralari yetarli ekani tekshirilgan)
+- [ ] `sudo bash deploy/setup-jobs.sh` ishga tushirilgan, zaxira paroli serverdan tashqarida saqlangan
+- [ ] Zaxira serverdan tashqariga chiqyapti (`BACKUP_REMOTE` yoki klinika kompyuteri) va `sudo bash deploy/backup.sh test` o‘tgan
 - [ ] Docker Compose >= 2.24.4 (`docker compose version`)
-- [ ] `/var/log/clinika-update.log` uchun `logrotate` (install.sh uni sozlamaydi)
-- [ ] `GET /api/v1/health` monitoring'ga ulangan
+- [ ] `sudo bash deploy/monitor.sh test` Telegram'ga xabar yubordi, `status` da XATO yo‘q
+- [ ] Tashqi uptime xizmati `https://<domen>/api/v1/health` ni tekshiradi (server butunlay o‘chsa, faqat u xabar beradi)
 - [ ] `PUBLIC_APP_URL` haqiqiy domen — localhost emas; QR-kodni telefonda skanerlab tekshiring
 - [ ] Telegram bot kerak bo‘lsa: `TELEGRAM_BOT_TOKEN` yozilgan, Sozlamalarda «ishlayapti», «Natija beradi» bo‘limlari belgilangan
 
@@ -176,7 +191,7 @@ bazani ataylab o‘chiring: `docker volume rm shifoxona_pgdata`).
 Oxirida manzil, `admin01` va `panel01` parollari ekranga chiqadi va **faqat** `/root/clinika-admin.txt` (chmod 600) ga
 yoziladi. Birinchi kirishda parol almashtiriladi. Demo akkauntlar (`registrar01`, `manager01`, shifokorlar) production'da yaratilmaydi.
 
-Test/qo‘lda o‘rnatish uchun: `SKIP_DOCKER_INSTALL=1`, `SKIP_NGINX=1`, `SKIP_AUTO_UPDATE=1`, `SKIP_START=1`, `SKIP_SWAP=1`.
+Test/qo‘lda o‘rnatish uchun: `SKIP_DOCKER_INSTALL=1`, `SKIP_NGINX=1`, `SKIP_AUTO_UPDATE=1`, `SKIP_JOBS=1`, `SKIP_START=1`, `SKIP_SWAP=1`.
 `docker-compose.prod.yml` backend/frontend portlarini faqat `127.0.0.1` ga bog‘laydi (`BACKEND_BIND`/`FRONTEND_BIND` bilan o‘zgaradi).
 
 Repozitoriya papkasiga faqat root/administratorlar yoza olsin (masalan `/opt/clinika`, egasi root): avto-yangilanish agenti undagi skriptlarni root sifatida ishga tushiradi.
@@ -237,26 +252,74 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.
 
 Qo‘lda: `sudo bash deploy/auto-update.sh check` (faqat tekshiradi) yoki `apply` (yangi versiya bo‘lsa darhol o‘rnatadi). API: `GET /system/update` (holat), `POST /system/update` («Hozir yangilash», ruxsat `SYSTEM_UPDATE`).
 
-### 3.3 Zaxira va qo‘lda tiklash
+### 3.3 Zaxira, kuzatuv va tiklash
 
-Zaxira fayllari faqat root o‘qiydi (`deploy/backups`, 0700). Tiklash tartibi: backend/frontend to‘xtatiladi (baza band bo‘lmasligi
+`install.sh` ularni o‘zi yoqadi. Avval o‘rnatilgan nusxada bir marta:
+
+```bash
+cd /opt/clinika
+sudo bash deploy/setup-jobs.sh      # zaxira parolini yaratadi va BIR MARTA ko‘rsatadi: serverdan tashqarida saqlang
+sudo bash deploy/backup.sh run      # hozir zaxira olish
+sudo bash deploy/backup.sh test     # zaxirani alohida bazaga tiklab, qatorlar sonini solishtirish
+sudo bash deploy/monitor.sh test    # Telegram'ga sinov xabari
+```
+
+Boshqa compose buyrug‘i yoki loyiha nomi bilan o‘rnatilgan nusxa uchun: `sudo COMPOSE_FILES="-p <nom> -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.production" bash deploy/setup-jobs.sh`.
+
+| Ish | Qachon | Nima qiladi |
+|---|---|---|
+| `backup.sh run` | har kuni `BACKUP_TIME` (02:30) | `deploy/backups/daily-*.sql.gz` (14 kun), har oyning birinchisi `monthly-*` (12 oy); shifrlangan nusxa `deploy/backups-offsite/clinika-*.tar.gpg` |
+| `backup.sh test` | haftada bir | oxirgi zaxirani tarmoqsiz vaqtinchalik konteynerga tiklaydi va qatorlar sonini solishtiradi |
+| `monitor.sh run` | har 5 daqiqada | API, baza, Redis, sahifa, disk, zaxira yoshi, tashqi nusxa yoshi, HTTPS sertifikati |
+
+Xabarlar `SECURITY_TELEGRAM_BOT_TOKEN` / `SECURITY_TELEGRAM_CHAT_ID` chatiga boradi: muammo ketma-ket ikkinchi tekshiruvda, keyin har 12 soatda, tuzalganda yana bir marta. Hozirgi holat: `sudo bash deploy/monitor.sh status`. Server butunlay o‘chsa, undan xabar kelmaydi: buning uchun tashqi uptime xizmati kerak.
+
+**Serverdan tashqari nusxa** (ikkitadan biri):
+
+- *Klinikadagi Windows kompyuter oladi:* `deploy-tools/clinika-zaxira-olish.ps1` (`-Install` har kuni avtomatik ishga tushiradi). Server kompyuterga kira olmaydi, shuning uchun server buzilsa ham nusxalar qoladi.
+- *Server yuboradi:* `.env.production` da `BACKUP_REMOTE=user@host:/papka` (parolsiz ssh kaliti, papka oldindan ochilgan) yoki ulangan boshqa disk `/mnt/disk/clinika`.
+
+Nusxada bemor ma’lumotlari va `.env.production` bor, shuning uchun u AES-256 bilan shifrlanadi. **`BACKUP_PASSPHRASE` yo‘qolsa, nusxa ochilmaydi.** Sayt maqolalari videolari (`websitemedia`) zaxiraga kirmaydi.
+
+**Tashqi nusxani ochish** (yangi serverda parol so‘raladi):
+
+```bash
+sudo bash deploy/backup.sh decrypt clinika-XXXX.tar.gpg /root/tiklash
+ls /root/tiklash        # database.sql.gz, counts, env.production, revision (shu paytdagi kod)
+```
+
+Yangi serverda avval `env.production` ni loyiha ildiziga `.env.production` nomi bilan qo‘ying, `git checkout <revision>`, `$C up -d postgres redis`, so‘ng quyidagi tartib.
+
+**Tiklash.** Zaxira fayllari faqat root o‘qiydi (`deploy/backups`, 0700). Backend/frontend to‘xtatiladi (baza band bo‘lmasligi
 uchun), baza o‘chirilib qayta yaratiladi, dump `ON_ERROR_STOP=1` bilan yuklanadi:
 
 ```bash
 cd /opt/clinika
 C="docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.production"
-ls -t deploy/backups/                                   # pre-update-<rev>-<vaqt>.sql.gz
+ls -t deploy/backups/                                   # daily-<vaqt>, monthly-<oy>, pre-update-<rev>-<vaqt> .sql.gz
 $C stop backend frontend
 $C exec -T postgres sh -c 'dropdb -U "$POSTGRES_USER" "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" "$POSTGRES_DB"'
 gunzip -c deploy/backups/pre-update-XXXX.sql.gz | \
   $C exec -T postgres sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
-git reset --keep <rev>            # zaxira nomidagi <rev> (qisqa commit): zaxira olingan paytdagi kod
+git reset --keep <rev>            # faqat pre-update uchun: zaxira nomidagi <rev> (qisqa commit): zaxira olingan paytdagi kod
 $C up -d --build
 ```
 
 > **Filiallar versiyasi** (`1793004300000-Branches`): eski kod yangi sxemada ishlamaydi. Yangilanishdan keyin orqaga qaytish uchun yuqoridagi kabi zaxirani tiklang. PgBouncer *transaction* rejimida ishlamaydi. Batafsil: [branches.md](branches.md).
 
-### 3.4 Skriptlarni tekshirish
+### 3.4 Test nusxani namunaviy ma’lumot bilan to‘ldirish
+
+Hisobotlarni sinash uchun **faqat test nusxasida** (60 kunlik o‘ylab topilgan bemorlar, to‘lovlar, navbatlar, ombor kirimi va sarfi, namunalar):
+
+```bash
+echo 'DEMO_DATA_ALLOWED=true' >> .env.production    # faqat test serverda!
+sudo bash deploy/demo-data.sh                       # sayt nomini yozib tasdiqlaysiz; demo loginlar bir marta chiqadi
+```
+
+Buyruq quyidagi hollarda to‘xtaydi: belgi qo‘yilmagan, sayt nomi noto‘g‘ri yozilgan yoki bazada bitta bo‘lsa ham bemor yoki to‘lov bor. Bekor qilish tugmasi yo‘q: to‘ldirilgan nusxa test nusxasi bo‘lib qoladi, haqiqiy ish yangi bo‘sh bazada boshlanadi.
+
+### 3.5 Skriptlarni tekshirish
 
 `bash deploy/test/auto-update.test.sh` — vaqtinchalik git repolar va soxta `docker` bilan agentni sinaydi (haqiqiy Docker'ga tegmaydi).
 
+`bash deploy/test/ops.test.sh` — zaxira, tiklash, kuzatuv va cron skriptlarini vaqtinchalik papkada sinaydi. Haqiqiy Docker (`postgres:16-alpine`) va `python3` kerak; Telegram o‘rnida mahalliy soxta server ishlaydi.

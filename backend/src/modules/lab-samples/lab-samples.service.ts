@@ -50,6 +50,8 @@ export interface LabSampleView {
   labResultId: string | null;
   replacesSampleId: string | null;
   rejectionNotifiedAt: Date | null;
+  /** Set once the sample is written down in the disposal log. */
+  disposal: { id: string; number: number; disposedAt: Date } | null;
   /** Minutes from receipt to ready; null until ready. */
   turnaroundMinutes: number | null;
 }
@@ -69,7 +71,9 @@ export interface LabSampleSummary {
   rejections: { reason: string; count: number }[];
 }
 
-const present = (s: LabSample): LabSampleView => ({
+type Disposals = Map<string, NonNullable<LabSampleView['disposal']>>;
+
+const present = (s: LabSample, disposals?: Disposals): LabSampleView => ({
   id: s.id,
   barcode: s.barcode,
   status: s.status,
@@ -101,6 +105,7 @@ const present = (s: LabSample): LabSampleView => ({
   labResultId: s.labResultId,
   replacesSampleId: s.replacesSampleId,
   rejectionNotifiedAt: s.rejectionNotifiedAt,
+  disposal: disposals?.get(s.id) ?? null,
   turnaroundMinutes: turnaroundMinutes(s.receivedAt, s.readyAt),
 });
 
@@ -172,13 +177,14 @@ export class LabSamplesService {
     }
     qb.orderBy('s.receivedAt', query.sortOrder).addOrderBy('s.barcode', query.sortOrder).skip(query.skip).take(query.limit);
     const [rows, total] = await qb.getManyAndCount();
-    return paginated(rows.map(present), total, query.page, query.limit);
+    const disposals = await this.disposals(rows.map((r) => r.id));
+    return paginated(rows.map((r) => present(r, disposals)), total, query.page, query.limit);
   }
 
   async findOne(id: string, user: AuthUser): Promise<LabSampleView> {
     const sample = await this.scope(this.baseQuery().where('s.id = :id', { id }), user).getOne();
     if (!sample) throw new NotFoundException('Sample not found');
-    return present(sample);
+    return present(sample, await this.disposals([sample.id]));
   }
 
   /** Scanner lookup: the barcode exactly as printed (case-insensitive). */
@@ -186,7 +192,7 @@ export class LabSamplesService {
     const code = barcode.trim().toUpperCase();
     const sample = await this.scope(this.baseQuery().where('s.barcode = :code', { code }), user).getOne();
     if (!sample) throw new NotFoundException('Sample not found');
-    return present(sample);
+    return present(sample, await this.disposals([sample.id]));
   }
 
   async summary(query: LabSampleSummaryQueryDto, user: AuthUser): Promise<LabSampleSummary> {
@@ -317,7 +323,7 @@ export class LabSamplesService {
       return created.map((s) => s.id);
     });
     const rows = await this.baseQuery().where({ id: In(ids) }).orderBy('s.barcode', 'ASC').getMany();
-    return rows.map(present);
+    return rows.map((r) => present(r));
   }
 
   async changeStatus(id: string, dto: ChangeSampleStatusDto, user: AuthUser, meta: RequestMeta): Promise<LabSampleView> {
@@ -330,6 +336,7 @@ export class LabSamplesService {
       if (check === 'same') return null;
       if (check === 'needs-manage') throw new ForbiddenException('Holatni orqaga qaytarish uchun SAMPLES_MANAGE ruxsati kerak');
       if (check === 'not-allowed') throw new ConflictException({ message: `Cannot move a ${sample.status} sample to ${dto.status}`, code: 'SAMPLE_STATUS' });
+      if ((await this.disposals([id], manager)).size) throw new ConflictException({ message: 'The sample is in the disposal log', code: 'SAMPLE_DISPOSED' });
       if (dto.status === 'REJECTED' && !dto.reason) throw new BadRequestException('Rad etish sababini yozing');
       if (sample.samplingActId && dto.status !== 'READY') await this.assertProtocolAllows(manager, id, dto.status);
       const before = { status: sample.status };
@@ -354,6 +361,18 @@ export class LabSamplesService {
     });
     if (rejected) this.events.emitRejected(rejected);
     return this.findOne(id, user);
+  }
+
+  /** Entries of the disposal log that are not cancelled, by sample. */
+  private async disposals(ids: string[], manager: EntityManager = this.dataSource.manager): Promise<Disposals> {
+    if (!ids.length) return new Map();
+    const rows: { sampleId: string; id: string; number: number; disposedAt: Date }[] = await manager.query(
+      `SELECT i.sample_id AS "sampleId", d.id, d.number, d.disposed_at AS "disposedAt"
+         FROM lab_disposal_items i JOIN lab_disposals d ON d.id = i.disposal_id
+        WHERE i.sample_id = ANY($1::uuid[]) AND i.kind = 'SAMPLE' AND i.active`,
+      [ids],
+    );
+    return new Map(rows.map(({ sampleId, ...d }) => [sampleId, d]));
   }
 
   /** A site sample with a test protocol is not rejected, and once the protocol is sent its status follows the protocol. */

@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Stand-in for `docker` in move-old-data.test.sh: "containers" are the local PostgreSQL (PG* variables) and backend/dist.
+#   FAKE_PROJECT / FAKE_DIR   Compose labels of the running postgres container
+set -euo pipefail
+case "$1" in
+  inspect)
+    case "$3" in *working_dir*) echo "$FAKE_DIR" ;; *) echo "$FAKE_PROJECT" ;; esac
+    exit 0 ;;
+  compose) shift ;;
+  *) exit 1 ;;
+esac
+while [ $# -gt 0 ]; do
+  case "$1" in
+    ps) echo fakecontainer; exit 0 ;;
+    exec) # exec -T postgres CMD...
+      shift 3; POSTGRES_USER="$PGUSER" exec "$@" ;;
+    run)
+      shift
+      while [ "$1" != backend ]; do
+        if [ "$1" = -e ]; then export "${2?}"; shift; fi
+        shift
+      done
+      shift; cd "$BACKEND_DIR"; exec node "$@" ;;
+  esac
+  shift
+done
+exit 1

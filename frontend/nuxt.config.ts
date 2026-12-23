@@ -61,19 +61,22 @@ export default defineNuxtConfig({
     storageKey: 'shifoxona-color-mode',
   },
 
-  ui: {
-    theme: {
-      colors: ['primary', 'secondary', 'success', 'info', 'warning', 'error', 'neutral'],
-    },
-  },
-
-  // Every icon goes into the build: the server route of the icon module is not served in SPA mode, and without this
-  // the browser would fetch each icon from api.iconify.design (blank icons in a clinic without internet).
+  /**
+   * Icons ship inside the app: every icon used in app/ is found at build time and bundled from @iconify-json/lucide.
+   * Without this a SPA build fetches them from api.iconify.design in each browser, so a kiosk, TV or cash desk on a
+   * filtered or offline network shows empty buttons.
+   */
   icon: {
     provider: 'none',
     clientBundle: {
-      scan: { globInclude: ['app/**/*.{vue,ts}'], globExclude: ['node_modules', '.nuxt', '.output'] },
+      scan: { globInclude: ['app/**/*.{vue,ts}'], globExclude: ['node_modules', '.*'] },
       sizeLimitKb: 512,
+    },
+  },
+
+  ui: {
+    theme: {
+      colors: ['primary', 'secondary', 'success', 'info', 'warning', 'error', 'neutral'],
     },
   },
 

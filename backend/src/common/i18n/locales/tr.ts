@@ -85,6 +85,7 @@ export const tr: Record<I18nKey, string> = {
   'receipt.method': 'Ödeme türü:',
   'receipt.contract': 'Sözleşme:',
   'receipt.cashier': 'Kasiyer:',
+  'receipt.fiscal': 'Mali fiş',
   'receipt.telegram': 'Tahlil sonuçlarınızı Telegram\'dan alın',
   'receipt.ticketNumber': 'SIRA NUMARASI',
   'receipt.room': 'ODA',

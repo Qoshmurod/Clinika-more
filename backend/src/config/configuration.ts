@@ -33,8 +33,16 @@ export interface AppConfig {
   updateRequestDir: string;
   /** Login protection messages (super admin login code, lockout alerts). Off while the token or chat id is empty. */
   securityTelegram: { botToken: string; chatId: string; twoFactor: boolean };
+  /** Encrypts authenticator secrets; empty = a key derived from the JWT refresh secret. */
+  twoFactorKey: string;
   /** Lab results bot (@BotFather token); empty = the bot is off. Never logged or sent to the browser. */
   telegram: { botToken: string };
+  /** Eskiz SMS gateway; off while the e-mail or the password is empty. In test mode no patient gets a message. */
+  sms: { url: string; email: string; password: string; from: string; testMode: boolean; testPhone: string; delaySeconds: number };
+  /** Payme Business (Merchant API); off while the merchant id or the key in use is empty. `fiscal`: Payme issues the fiscal receipt. */
+  payme: { merchantId: string; key: string; testKey: string; testMode: boolean; fiscal: boolean };
+  /** Click (SHOP-API); off while any value is empty. */
+  click: { merchantId: string; serviceId: string; secretKey: string };
 }
 
 const bool = (v: string | undefined, fallback: boolean): boolean =>
@@ -89,7 +97,29 @@ export const buildConfig = (env: NodeJS.ProcessEnv = process.env): AppConfig => 
       chatId: (env.SECURITY_TELEGRAM_CHAT_ID ?? '').trim(),
       twoFactor: bool(env.SECURITY_2FA_ENABLED, true),
     },
+    twoFactorKey: (env.TWO_FACTOR_ENCRYPTION_KEY ?? '').trim(),
     telegram: { botToken: (env.TELEGRAM_BOT_TOKEN ?? '').trim() },
+    sms: {
+      url: (env.ESKIZ_URL || 'https://notify.eskiz.uz').trim().replace(/\/+$/, ''),
+      email: (env.ESKIZ_EMAIL ?? '').trim(),
+      password: env.ESKIZ_PASSWORD ?? '',
+      from: (env.ESKIZ_FROM || '4546').trim(),
+      testMode: bool(env.SMS_TEST_MODE, true),
+      testPhone: (env.SMS_TEST_PHONE ?? '').trim(),
+      delaySeconds: Number(env.SMS_DELAY_SECONDS || 120),
+    },
+    payme: {
+      merchantId: (env.PAYME_MERCHANT_ID ?? '').trim(),
+      key: (env.PAYME_KEY ?? '').trim(),
+      testKey: (env.PAYME_TEST_KEY ?? '').trim(),
+      testMode: bool(env.PAYME_TEST_MODE, false),
+      fiscal: bool(env.PAYME_FISCAL, false),
+    },
+    click: {
+      merchantId: (env.CLICK_MERCHANT_ID ?? '').trim(),
+      serviceId: (env.CLICK_SERVICE_ID ?? '').trim(),
+      secretKey: (env.CLICK_SECRET_KEY ?? '').trim(),
+    },
   };
 };
 

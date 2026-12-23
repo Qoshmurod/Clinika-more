@@ -20,7 +20,10 @@ export type ControlAlertKind =
   | 'CONTROL_RUNS_LATE'
   | 'CONTROL_RUNS_CANCELLED'
   | 'STAGE_STOP_CHANGED'
-  | 'SITE_TESTS_CHANGED';
+  | 'REFERRAL_RECOUNTED'
+  | 'SITE_TESTS_CHANGED'
+  | 'CRITICAL_RESULT'
+  | 'TEMPERATURE_OUT';
 
 const HEADLINES: Record<ControlAlertKind, string> = {
   PAYMENT_REFUND: '💸 Pul qaytarildi',
@@ -36,8 +39,11 @@ const HEADLINES: Record<ControlAlertKind, string> = {
   NORM_CHANGED: '📐 Reagent sarfi me’yori o‘zgartirildi',
   CONTROL_RUNS_LATE: '🧫 O‘tgan kun uchun nazorat o‘lchovlari kiritildi',
   CONTROL_RUNS_CANCELLED: '↩️ Nazorat o‘lchovlari bekor qilindi',
+  REFERRAL_RECOUNTED: '🚚 Boshqa laboratoriyaga yuborilgan tahlil: sarf qayta hisoblandi',
   STAGE_STOP_CHANGED: '🧫 Tahlil bosqichi belgisi o‘zgardi (sarf qayta hisoblandi)',
   SITE_TESTS_CHANGED: '🧫 Tashkilot namunasi tahlillari keyin o‘zgardi (sarf qayta hisoblandi)',
+  CRITICAL_RESULT: '🚨 Kritik natija',
+  TEMPERATURE_OUT: '🌡 Harorat ruxsat etilgan chegaradan chiqdi',
 };
 
 export interface ControlAlertFact {

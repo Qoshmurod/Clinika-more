@@ -1,7 +1,10 @@
 import { Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
 import { User } from '../../users/entities/user.entity';
 
-/** A Telegram login code sent to the super admin after a correct password. Only the hash of the code is kept. */
+/** Second step of the login: a code sent to Telegram (super admin) or a code of the person's authenticator app. */
+export type LoginChallengeMethod = 'TELEGRAM' | 'APP';
+
+/** A login that passed the password and waits for its code. */
 @Entity('login_challenges')
 @Index('idx_login_challenges_user', ['userId'])
 export class LoginChallenge {
@@ -15,9 +18,12 @@ export class LoginChallenge {
   @JoinColumn({ name: 'user_id' })
   user?: User;
 
-  /** SHA-256 of "<id>:<code>". */
-  @Column({ length: 64 })
-  codeHash: string;
+  @Column({ type: 'varchar', length: 10, default: 'TELEGRAM' })
+  method: LoginChallengeMethod;
+
+  /** TELEGRAM only: SHA-256 of "<id>:<code>". */
+  @Column({ type: 'varchar', length: 64, nullable: true })
+  codeHash: string | null;
 
   @Column({ type: 'timestamptz' })
   expiresAt: Date;

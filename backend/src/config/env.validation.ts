@@ -63,6 +63,25 @@ export const envValidationSchema = Joi.object({
   SECURITY_TELEGRAM_BOT_TOKEN: Joi.string().allow('').default(''),
   SECURITY_TELEGRAM_CHAT_ID: Joi.string().allow('').default(''),
   SECURITY_2FA_ENABLED: Joi.boolean().default(true),
+  // Optional: without it the key comes from JWT_REFRESH_SECRET.
+  TWO_FACTOR_ENCRYPTION_KEY: Joi.string().min(32).pattern(PLACEHOLDER, { invert: true, name: 'not a placeholder' }).allow('').default(''),
   // Format checked by the bot itself: a mistyped token turns the bot off, never the whole API.
   TELEGRAM_BOT_TOKEN: Joi.string().allow('').default(''),
+  // SMS through Eskiz: empty = off. Test mode is the default, so patients get messages only after a deliberate change.
+  ESKIZ_URL: Joi.string().uri({ scheme: ['https', 'http'] }).allow('').default(''),
+  ESKIZ_EMAIL: Joi.string().allow('').default(''),
+  ESKIZ_PASSWORD: Joi.string().allow('').default(''),
+  ESKIZ_FROM: Joi.string().allow('').default(''),
+  SMS_TEST_MODE: Joi.boolean().allow('').default(true),
+  SMS_TEST_PHONE: Joi.string().allow('').default(''),
+  SMS_DELAY_SECONDS: Joi.number().integer().min(0).max(3600).allow('').default(120),
+  // Online payments: an empty or incomplete provider is off, it never stops the API.
+  PAYME_MERCHANT_ID: Joi.string().allow('').default(''),
+  PAYME_KEY: Joi.string().allow('').default(''),
+  PAYME_TEST_KEY: Joi.string().allow('').default(''),
+  PAYME_TEST_MODE: Joi.boolean().allow('').default(false),
+  PAYME_FISCAL: Joi.boolean().allow('').default(false),
+  CLICK_MERCHANT_ID: Joi.string().allow('').default(''),
+  CLICK_SERVICE_ID: Joi.string().allow('').default(''),
+  CLICK_SECRET_KEY: Joi.string().allow('').default(''),
 }).unknown(true);

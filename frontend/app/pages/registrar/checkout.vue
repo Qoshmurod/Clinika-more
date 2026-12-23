@@ -2,6 +2,7 @@
 import type { FormError, StepperItem } from '@nuxt/ui'
 import type { PersonState } from '~/components/forms/PersonFields.vue'
 import type {
+  Receipt,
   CheckoutDto,
   CheckoutResult,
   ContractUseResult,
@@ -14,9 +15,10 @@ import type {
   PaymentMethod,
   Service,
 } from '~/types/api'
+import type { Appointment } from '~/types/appointments'
 import { PAYMENT_METHODS } from '~/types/api'
 import { MAX_CHECKOUT_ITEMS } from '~/utils/constants'
-import { emptyPerson, stateToPayload, validatePerson } from '~/utils/person'
+import { emptyPerson, samePerson, stateToPayload, validatePerson } from '~/utils/person'
 
 definePageMeta({ permissions: ['PAYMENTS_CREATE'], branchRequired: true, titleKey: 'nav.newRegistration' })
 
@@ -27,12 +29,14 @@ const router = useRouter()
 const toast = useToast()
 const labels = useLabels()
 const { format } = useMoney()
-const { formatDate, age, isoDate, daysAgo } = useDate()
+const { formatDate, formatTime, age, isoDate, daysAgo } = useDate()
 
 // ───────────── State ─────────────
 const step = ref(0)
 const idempotencyKey = ref(crypto.randomUUID())
 const kioskRequest = ref<KioskRequest | null>(null)
+/** Set when the patient checks in for an appointment. */
+const appointment = ref<Appointment | null>(null)
 const bootLoading = ref(true)
 
 const auth = useAuthStore()
@@ -146,6 +150,14 @@ const note = ref('')
 const submitting = ref(false)
 const result = ref<CheckoutResult | null>(null)
 
+/** The patient paid by the QR code on the last step: the receipt on screen shows it. */
+async function refreshReceipt() {
+  const shown = result.value
+  if (!shown) return
+  const receipt = await api.get<Receipt>(`/payments/${shown.payment.id}/receipt`).catch(() => null)
+  if (receipt && result.value === shown) shown.receipt = receipt
+}
+
 // Active contracts of the selected patient → tickets without a new payment
 const activeContracts = ref<PatientContractListItem[]>([])
 const contractForUse = ref<PatientContract | null>(null)
@@ -242,12 +254,34 @@ function autoAssignDoctors() {
   }
 }
 
+/** Patient, service and doctor from the booking. False when it cannot be checked in now. */
+async function loadAppointment(id: string): Promise<boolean> {
+  const a = await api.get<Appointment>(`/appointments/${id}`, undefined, { toastError: true }).catch(() => null)
+  if (!a) return false
+  if (!['BOOKED', 'NO_SHOW'].includes(a.status) || isoDate(new Date(a.startsAt)) !== todayIso) {
+    toast.add({ title: t('appointments.notToday'), color: 'warning', icon: 'i-lucide-calendar-x' })
+    return false
+  }
+  appointment.value = a
+  if (a.service) lines.value = [{ serviceId: a.service.id, doctorId: a.doctor.id }]
+  if (a.patient && canSearchPatients) {
+    selectPatient(await api.get<Patient>(`/patients/${a.patient.id}`))
+    return true
+  }
+  // A caller gave one name string, written the way the clinic prints it: last name first
+  const [lastName = '', firstName = '', ...middle] = a.contactName.trim().split(/\s+/)
+  newPatient.value = { ...emptyPerson(), lastName, firstName, middleName: middle.join(' '), phone: a.contactPhone }
+  if (canSearchPatients) duplicates.value = (await api.list<Patient>('/patients', { search: a.contactPhone, limit: 5 }).catch(() => ({ data: [] }))).data
+  return true
+}
+
 async function boot() {
   bootLoading.value = true
   try {
     await loadCatalog().catch(() => undefined)
     packages.value = await api.get<PackageOption[]>('/service-packages', { active: true, limit: 100 }).catch(() => [])
     const requestId = typeof route.query.request === 'string' ? route.query.request : null
+    const appointmentId = typeof route.query.appointment === 'string' ? route.query.appointment : null
     const patientId = typeof route.query.patient === 'string' ? route.query.patient : null
     if (requestId) {
       try {
@@ -269,7 +303,14 @@ async function boot() {
       }
       duplicates.value = req.matchedPatients ?? []
       lines.value = req.items.map((i) => ({ serviceId: i.serviceId, doctorId: undefined }))
-      if (duplicates.value.length === 1 && duplicates.value[0]) selectPatient(duplicates.value[0])
+      // A phone is often shared by a family: only the same person is chosen here, the rest wait in the list for the registrar
+      const [only, ...others] = duplicates.value
+      if (only && !others.length && samePerson(only, req)) selectPatient(only)
+    } else if (appointmentId) {
+      if (!(await loadAppointment(appointmentId))) {
+        await router.replace('/admin/appointments')
+        return
+      }
     } else if (patientId && canSearchPatients) {
       selectPatient(await api.get<Patient>(`/patients/${patientId}`))
     }
@@ -338,7 +379,7 @@ function validatePatient(): boolean {
   }
   const errors = validatePerson(newPatient.value, t, true)
   if (errors.length) {
-    toast.add({ title: t('checkout.fixPatientErrors'), description: errors.map((e) => e.message).join('; '), color: 'warning', icon: 'i-lucide-user-x' })
+    toast.add({ title: t('checkout.fixPatientErrors'), description: errors.map((e) => `${t(`person.${e.name}`)}: ${e.message}`).join('; '), color: 'warning', icon: 'i-lucide-user-x' })
     return false
   }
   return true
@@ -424,6 +465,7 @@ async function submit() {
   const body: CheckoutDto = {
     idempotencyKey: idempotencyKey.value,
     kioskRequestId: kioskRequest.value?.id,
+    appointmentId: appointment.value?.id,
     patientId: patientMode.value === 'existing' ? selectedPatient.value?.id : undefined,
     patient:
       patientMode.value === 'new'
@@ -458,6 +500,7 @@ function nextPatient() {
   idempotencyKey.value = crypto.randomUUID()
   result.value = null
   kioskRequest.value = null
+  appointment.value = null
   selectedPatient.value = null
   newPatient.value = emptyPerson()
   patientMode.value = 'new'
@@ -511,6 +554,7 @@ function nextPatient() {
             <p class="mt-2 text-xs text-dimmed">{{ tk.services.map((s) => s.name).join(', ') }}</p>
           </div>
         </div>
+        <OnlinePaymentPanel :payment-id="result.payment.id" @changed="refreshReceipt" />
         <div class="flex flex-wrap gap-2">
           <UButton size="lg" icon="i-lucide-user-plus" :label="t('checkout.nextPatient')" @click="nextPatient" />
           <UButton size="lg" to="/registrar" color="neutral" variant="outline" icon="i-lucide-inbox" :label="t('nav.requests')" />
@@ -543,6 +587,16 @@ function nextPatient() {
                 </div>
               </div>
               <MoneyText :value="kioskRequest.totalAmount" class="font-semibold" />
+            </div>
+          </UCard>
+
+          <UCard v-if="appointment" :ui="{ body: 'p-4' }" class="border-info/40 bg-info/5">
+            <div class="flex items-center gap-3">
+              <UIcon name="i-lucide-calendar-clock" class="size-5 text-info" />
+              <div>
+                <p class="font-medium text-highlighted">{{ t('appointments.bookedFor', { time: formatTime(appointment.startsAt) }) }} · {{ appointment.doctor.name }}</p>
+                <p class="text-sm text-muted">{{ [appointment.contactName, appointment.contactPhone, appointment.service?.name, appointment.note].filter(Boolean).join(' · ') }}</p>
+              </div>
             </div>
           </UCard>
 
@@ -697,7 +751,7 @@ function nextPatient() {
               </div>
             </div>
             <UAlert v-if="remaining > 0" color="warning" variant="subtle" icon="i-lucide-hourglass" :title="t('checkout.partialWarning', { amount: format(remaining) })" />
-            <UFormField v-if="canBackdate && !kioskRequest" :label="t('checkout.paymentDate')" :hint="t('checkout.paymentDateHint')">
+            <UFormField v-if="canBackdate && !kioskRequest && !appointment" :label="t('checkout.paymentDate')" :hint="t('checkout.paymentDateHint')">
               <UInput v-model="paymentDate" type="date" :min="minPaymentDate" :max="todayIso" class="w-full sm:w-60" />
             </UFormField>
             <UAlert v-if="canBackdate && isBackdated" color="info" variant="subtle" icon="i-lucide-calendar-clock" :title="t('checkout.backdatedWarning', { date: formatDate(paymentDate) })" />

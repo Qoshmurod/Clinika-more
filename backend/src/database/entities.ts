@@ -2,6 +2,7 @@ import { AnalyzerCount, ServiceAnalyzer } from '../modules/lab-control/entities/
 import { ReagentInventory, ReagentInventoryLine, ReagentNorm, ReagentNormRun, ReagentWriteoff, ReagentControlRun, ReagentNormStage, LabStageStop } from '../modules/lab-control/entities/reagent-control.entities';
 import { AuditLog } from '../modules/audit/entities/audit-log.entity';
 import { LoginChallenge } from '../modules/auth/entities/login-challenge.entity';
+import { TwoFactorRequirement, UserRecoveryCode, UserTwoFactor } from '../modules/two-factor/entities/two-factor.entities';
 import { RefreshToken } from '../modules/auth/entities/refresh-token.entity';
 import { DayClosureItem } from '../modules/day-close/entities/day-closure-item.entity';
 import { DayClosure } from '../modules/day-close/entities/day-closure.entity';
@@ -14,6 +15,7 @@ import { LabResult } from '../modules/lab-results/entities/lab-result.entity';
 import { LabSample } from '../modules/lab-samples/entities/lab-sample.entity';
 import { LabReportValue } from '../modules/lab-reports/entities/lab-report-value.entity';
 import { LabReport } from '../modules/lab-reports/entities/lab-report.entity';
+import { LabAntibiotic, LabIsolateSensitivity, LabOrganism, LabOrganismAntibiotic, LabReportIsolate, LabReportPreliminary } from '../modules/lab-reports/entities/microbiology.entity';
 import { LabTestRange } from '../modules/lab-reports/entities/lab-test-range.entity';
 import { LabTest } from '../modules/lab-reports/entities/lab-test.entity';
 import { ServiceLabTest } from '../modules/lab-reports/entities/service-lab-test.entity';
@@ -52,6 +54,16 @@ import { SystemSetting } from '../modules/settings/entities/system-setting.entit
 import { User } from '../modules/users/entities/user.entity';
 import { Visit } from '../modules/visits/entities/visit.entity';
 import { LabSampleObject } from '../modules/sampling-acts/entities/lab-sample-object.entity';
+import { LabFinding, LabFindingNotification } from '../modules/lab-registers/entities/lab-finding.entity';
+import { LabCriticalAlert, LabCriticalEvent } from '../modules/lab-registers/entities/lab-critical.entity';
+import { LabJournal } from '../modules/lab-registers/entities/lab-journal.entity';
+import { LabReferral, LabReferralTest } from '../modules/lab-referrals/entities/lab-referral.entities';
+import { LabDisposal, LabDisposalItem } from '../modules/lab-disposals/entities/lab-disposal.entities';
+import { TemperaturePoint, TemperatureReading, TemperatureScheduleEntity } from '../modules/temperature-log/entities/temperature.entities';
+import { LabAssay, LabRun, LabRunWell } from '../modules/lab-runs/entities/lab-run.entities';
+import { MedicalNoteTemplate } from '../modules/medical-records/entities/medical-note-template.entity';
+import { MedicalNote, MedicalNoteAddendum } from '../modules/medical-records/entities/medical-note.entity';
+import { HygieneGroup, HygieneParticipant, HygieneProgram } from '../modules/hygiene-training/entities/hygiene-training.entity';
 import { SamplingAct } from '../modules/sampling-acts/entities/sampling-act.entity';
 import { RequirementSet, RequirementSetItem, RequirementSetService } from '../modules/test-protocols/entities/requirement-set.entity';
 import { TestProtocol, TestProtocolService, TestProtocolValue } from '../modules/test-protocols/entities/test-protocol.entity';
@@ -59,6 +71,12 @@ import { TelegramChat } from '../modules/telegram-bot/entities/telegram-chat.ent
 import { Article } from '../modules/website/entities/article.entity';
 import { Branch } from '../modules/branches/entities/branch.entity';
 import { GeoRegion, GeoUnit } from '../modules/geo/entities/geo.entities';
+import { SmsMessage } from '../modules/sms/entities/sms-message.entity';
+import { OnlineFiscalReceipt } from '../modules/online-payments/entities/online-fiscal-receipt.entity';
+import { OnlinePayment, OnlinePaymentOrder } from '../modules/online-payments/entities/online-payment.entity';
+
+import { Appointment } from '../modules/appointments/entities/appointment.entity';
+import { DoctorBookingSettings, DoctorScheduleException } from '../modules/appointments/entities/doctor-booking.entity';
 
 export const ENTITIES = [
   Branch,
@@ -70,6 +88,9 @@ export const ENTITIES = [
   UserPermission,
   RefreshToken,
   LoginChallenge,
+  UserTwoFactor,
+  UserRecoveryCode,
+  TwoFactorRequirement,
   Doctor,
   DoctorService,
   Department,
@@ -81,6 +102,10 @@ export const ENTITIES = [
   Payment,
   PaymentItem,
   PaymentTransaction,
+  OnlinePayment,
+  OnlinePaymentOrder,
+  OnlineFiscalReceipt,
+  SmsMessage,
   Contract,
   ContractClient,
   GuaranteeLetter,
@@ -92,6 +117,9 @@ export const ENTITIES = [
   QueueTicket,
   QueueTicketService,
   Visit,
+  Appointment,
+  DoctorBookingSettings,
+  DoctorScheduleException,
   AuditLog,
   LoginHistory,
   SystemSetting,
@@ -108,6 +136,12 @@ export const ENTITIES = [
   LabTestRange,
   ServiceLabTest,
   LabReport,
+  LabOrganism,
+  LabAntibiotic,
+  LabOrganismAntibiotic,
+  LabReportIsolate,
+  LabIsolateSensitivity,
+  LabReportPreliminary,
   LabReportValue,
   RequirementSet,
   RequirementSetItem,
@@ -115,6 +149,27 @@ export const ENTITIES = [
   TestProtocol,
   TestProtocolService,
   TestProtocolValue,
+  HygieneProgram,
+  HygieneGroup,
+  HygieneParticipant,
+  LabFinding,
+  LabFindingNotification,
+  LabCriticalAlert,
+  LabCriticalEvent,
+  LabJournal,
+  LabReferral,
+  LabReferralTest,
+  LabDisposal,
+  LabDisposalItem,
+  TemperaturePoint,
+  TemperatureReading,
+  TemperatureScheduleEntity,
+  LabAssay,
+  LabRun,
+  LabRunWell,
+  MedicalNote,
+  MedicalNoteAddendum,
+  MedicalNoteTemplate,
   ServicePackage,
   ServicePackageItem,
   ContractRequisites,

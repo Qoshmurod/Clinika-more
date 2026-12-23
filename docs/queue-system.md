@@ -37,6 +37,17 @@ all of the ticket's services; the room number follows the new doctor.
 * Allocation is atomic (`queue_counters` upsert inside the checkout transaction), see `docs/database.md`.
   Verified with 20 parallel checkouts → 20 distinct numbers.
 
+## Booked patients
+
+A patient who comes by [appointment](appointments.md) gets a normal ticket with `appointment_at` = the booked time.
+The hall board and the doctor's cabinet order waiting tickets the same way:
+
+1. booked patients whose time has come, by booked time;
+2. walk-ins, by arrival;
+3. booked patients who came before their time, by booked time.
+
+The order is only a suggestion: the doctor may call any waiting ticket.
+
 ## Calling a patient
 
 `POST /queues/:id/call`:

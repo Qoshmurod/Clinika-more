@@ -176,6 +176,7 @@ await runScenarios(
       } finally {
         expectOk(await ctx.sa.put(`/permissions/users/${ctx.kassirId}`, { permission: 'PAYMENTS_VIEW_ALL', enabled: false }), 'revoke PAYMENTS_VIEW_ALL');
         expectOk(await ctx.sa.put(`/permissions/users/${ctx.kassirId}`, { permission: 'PAYMENTS_EDIT', enabled: false }), 'revoke PAYMENTS_EDIT');
+        expectOk(await ctx.sa.put(`/permissions/users/${ctx.kassirId}`, { permission: 'PAYMENTS_VIEW_ALL', enabled: false }), 'revoke PAYMENTS_VIEW_ALL');
       }
       expectStatus(await ctx.reg.post(`/patient-contracts/${pending.id}/cancel`, { reason: 'smoke' }), 200, 'registrar cancels draft');
     }],

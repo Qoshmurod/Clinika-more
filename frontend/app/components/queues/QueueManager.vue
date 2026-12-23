@@ -214,6 +214,7 @@ const statusTab = computed({
       <template #createdAt-cell="{ row }">
         <span class="tabular">{{ formatTime(row.original.createdAt) }}</span>
         <p v-if="row.original.status === 'WAITING'" class="text-xs text-muted">{{ t('queues.waitingFor', { n: minutesBetween(row.original.createdAt) }) }}</p>
+        <p v-if="row.original.appointmentAt" class="text-xs text-info">{{ t('appointments.bookedFor', { time: formatTime(row.original.appointmentAt) }) }}</p>
       </template>
       <template #actions-cell="{ row }">
         <div class="flex justify-end">

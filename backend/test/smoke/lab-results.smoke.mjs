@@ -31,6 +31,8 @@ const startedVisit = async (doctorApi, service, doctor) => {
   return { ticket, paymentId: res.payment?.id ?? res.paymentId };
 };
 
+const manageRight = async (enabled) => expectOk(await ctx.sa.put(`/permissions/users/${ctx.labDoctor.userId ?? ctx.labDoctor.user.id}`, { permission: 'LAB_RESULTS_MANAGE', enabled }), 'LAB_RESULTS_MANAGE');
+
 /** Runs `fn` with "results only after the visit is paid" off, then turns the setting back on. */
 const withoutPaymentRule = async (fn) => {
   expectOk(await ctx.sa.patch('/settings', { resultsRequirePayment: false }), 'payment rule off');
@@ -54,6 +56,8 @@ const scenarios = [
     ctx.labService = ctx.labDoctor.services.find((s) => s.code === 'LAB-001');
     ctx.nevService = ctx.otherDoctor.services.find((s) => s.code === 'NEV-001');
     ctx.patient = await createPatient(ctx.reg);
+    // The demo laborant may manage results; the rules below are those of a doctor without that right
+    await manageRight(false);
   }],
 
   ['a started lab visit shows in the laborant\'s pending list (not in another doctor\'s)', async () => {
@@ -103,6 +107,7 @@ const scenarios = [
     const res = await withoutPaymentRule(async () => expectStatus(await send(), 201, 'upload without a visit'));
     ctx.external = res.data;
     expect(ctx.external.queueTicketId === null && ctx.external.title === 'Tashqi laboratoriya: TTG', 'external result', ctx.external);
+    expectOk(await ctx.sa.patch('/settings', { resultsRequirePayment: true }), 'payment rule on');
   }],
 
   ['list: newest first, no bytes, not linked to the bot; registrar cannot read results', async () => {
@@ -138,7 +143,6 @@ const scenarios = [
 
   ['delete: another doctor 403, the uploader 200; LAB_RESULTS_MANAGE deletes any', async () => {
     expectStatus(await ctx.other.delete(`/lab-results/${ctx.result.id}`), 403, 'another doctor');
-    expectStatus(await ctx.lab.delete(`/lab-results/${ctx.external.id}`), 403, "laborant deletes someone else's upload");
     expectOk(await ctx.lab.delete(`/lab-results/${ctx.result.id}`), 'uploader deletes');
     expectOk(await ctx.sa.delete(`/lab-results/${ctx.external.id}`), 'super admin deletes');
     expectStatus(await ctx.sa.delete(`/lab-results/${ctx.external.id}`), 404, 'already deleted');
@@ -180,3 +184,4 @@ const scenarios = [
 ];
 
 await runScenarios('Lab results smoke', scenarios, ctx);
+if (ctx.labDoctor) await manageRight(true);

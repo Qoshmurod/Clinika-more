@@ -52,6 +52,7 @@ const statusColor = { DRAFT: 'neutral', SUBMITTED: 'warning', APPROVED: 'success
             </p>
           </div>
           <UBadge v-if="r.abnormalCount" color="warning" variant="subtle" :label="t('laboratory.reports.abnormal', { n: r.abnormalCount })" />
+          <UBadge v-if="r.isPreliminary || (r.preliminaries.length && r.status !== 'APPROVED')" color="info" variant="subtle" :label="t(r.isPreliminary ? 'laboratory.microbiology.preliminary' : 'laboratory.microbiology.preliminaryIssued')" />
           <UBadge :color="statusColor[r.status]" variant="subtle" :label="t(`laboratory.reports.status.${r.status}`)" />
         </li>
       </ul>

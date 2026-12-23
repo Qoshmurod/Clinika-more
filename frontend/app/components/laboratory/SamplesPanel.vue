@@ -100,6 +100,7 @@ const minutes = (m: number | null) => (m === null ? '—' : m < 60 ? t('laborato
         <div>
           <p class="font-mono text-lg font-bold">{{ scanned.barcode }} <UBadge :color="statusColor[scanned.status]" variant="subtle" :label="t(`laboratory.samples.status.${scanned.status}`)" /></p>
           <p class="text-sm">{{ sourceOf(scanned).title }} · {{ sourceOf(scanned).code }} · {{ scanned.sampleType }}</p>
+          <p v-if="scanned.disposal" class="text-sm text-muted">{{ t('laboratory.samples.disposed', { n: scanned.disposal.number }) }}, {{ formatDateTime(scanned.disposal.disposedAt) }}</p>
           <p v-if="scanned.rejectReason" class="text-sm text-error">{{ scanned.rejectReason }}</p>
         </div>
         <div v-if="canManage" class="flex gap-1">
@@ -127,6 +128,7 @@ const minutes = (m: number | null) => (m === null ? '—' : m < 60 ? t('laborato
               {{ s.sampleType }}<template v-if="s.queueTicket"> · {{ s.queueTicket.ticketNumber }}</template> · {{ formatDateTime(s.receivedAt) }}
               <template v-if="s.turnaroundMinutes !== null"> · {{ minutes(s.turnaroundMinutes) }}</template>
             </p>
+            <p v-if="s.disposal" class="text-xs text-muted">{{ t('laboratory.samples.disposed', { n: s.disposal.number }) }}, {{ formatDateTime(s.disposal.disposedAt) }}</p>
             <p v-if="s.rejectReason" class="text-xs text-error">{{ s.rejectReason }}<template v-if="s.rejectionNotifiedAt"> · {{ t('laboratory.samples.notified') }}</template></p>
           </div>
           <UBadge :color="statusColor[s.status]" variant="subtle" :label="t(`laboratory.samples.status.${s.status}`)" />

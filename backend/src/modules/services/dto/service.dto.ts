@@ -41,6 +41,8 @@ export class CreateServiceDto {
   @ApiPropertyOptional({ nullable: true }) @IsOptional() @EmptyToNull() @IsString() @MaxLength(2000) description?: string | null;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() isActive?: boolean;
   @ApiPropertyOptional({ enum: SERVICE_UNITS, default: 'DONA' }) @IsOptional() @IsIn(SERVICE_UNITS) unit?: string;
+  @ApiPropertyOptional({ nullable: true, description: 'MXIK (IKPU) code, 17 digits' }) @IsOptional() @EmptyToNull() @Matches(/^\d{17}$/) fiscalCode?: string | null;
+  @ApiPropertyOptional({ nullable: true, description: 'Package code of the unit' }) @IsOptional() @EmptyToNull() @Matches(/^\d{1,20}$/) fiscalPackageCode?: string | null;
 
   @ApiPropertyOptional({ type: [String] })
   @IsOptional()

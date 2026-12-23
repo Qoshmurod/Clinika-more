@@ -31,7 +31,14 @@ export function lockedUntil(failures: Date[], max: number, windowMinutes: number
 /** Whole minutes left until `until`, at least 1. */
 export const minutesLeft = (until: Date, now: Date = new Date()): number => Math.max(1, Math.ceil((until.getTime() - now.getTime()) / 60_000));
 
-/** Telegram login code of the super admin. */
+/**
+ * Codes of an authenticator app are guessable in the long run (6 digits), and the short lock lets a patient attacker who
+ * knows the password go on for weeks. So 20 wrong codes within a day also stop app codes for the rest of that day;
+ * a recovery code still opens the account, and a reset or a new password clears the count.
+ */
+export const APP_CODE_LOCK = { WINDOW_MINUTES: 24 * 60, MAX: 20, REASONS: ['INVALID_2FA_CODE'] } as const;
+
+/** Second step of the login; the digits also fit authenticator apps. */
 export const TWO_FACTOR = {
   DIGITS: 6,
   TTL_SECONDS: 300,

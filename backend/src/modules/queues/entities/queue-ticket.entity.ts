@@ -85,6 +85,10 @@ export class QueueTicket {
   @Column({ type: 'varchar', length: 20, nullable: true })
   roomNumber: string | null;
 
+  /** Booked time of the visit when the patient came by appointment. */
+  @Column({ type: 'timestamptz', nullable: true })
+  appointmentAt: Date | null;
+
   @Column({ type: 'timestamptz', nullable: true })
   calledAt: Date | null;
 

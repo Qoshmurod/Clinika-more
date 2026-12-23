@@ -14,10 +14,15 @@ belongs to exactly one branch, and people of one branch cannot see or change the
 
 - **All branches** is a reading mode: lists show a Branch column and reports add everything up. To register a patient,
   take a payment or close a day, choose a branch first (`BRANCH_REQUIRED` otherwise).
-- **Shared by the network**: departments, services and prices, packages, lab tests, requirement sets, roles, settings and
-  the website. Only the head office changes them (`HEAD_OFFICE_ONLY` for others).
+- **Shared by the network**: departments, services and prices, packages, lab tests, organisms and
+  antibiotics, laboratory journal forms, requirement sets, hygiene training programs, visit note templates, roles, the
+  two-factor rule, settings and the website. Only the head office changes them (`HEAD_OFFICE_ONLY` for others).
 - **A patient belongs to the branch that registered them.** The same person visiting two branches has two cards. This
   keeps medical data inside the branch that is responsible for it.
+- **Online booking (Telegram bot):** when doctors of several branches take bookings, the bot asks for the branch first and shows
+  its address. The limit of three bookings per phone number is counted in each branch.
+- **Online payments and SMS:** one Payme / Click merchant and one Eskiz account serve the whole network. A payment is found by its
+  order number and booked in its own branch; an SMS carries the name and phone of the patient's branch.
 - Doctors cannot be moved to another branch, because their visits stay where they were. Create a new account there.
 - Closing a branch keeps its data and locks its employees out. The main branch cannot be closed.
 - With a single branch the interface looks the same as before branches existed.
@@ -43,13 +48,13 @@ Isolation is done by PostgreSQL row-level security, not by filters in the code, 
 |---|---|
 | none | reads in any scope, changes need a branch |
 | `@AnyBranch()` | changes work in the "all" scope too (users, roles, branches, profile, auth) |
-| `@BranchRequired()` | reads need a branch too (day close, reagents, lab control, contract documents) |
+| `@BranchRequired()` | reads need a branch too (day close, reagents, lab control, contract documents, temperature log, ELISA / PCR runs, referrals, disposals, journals) |
 | `@HeadOfficeOnly()` | network-wide data; branch employees get 403 |
-| `@SystemScope()` | public endpoint that has to look in every branch (sign-in, verification of printed documents) |
+| `@SystemScope()` | public endpoint that has to look in every branch (sign-in, verification of printed documents, payment provider callbacks) |
 
 Background jobs have no request: wrap them in `runInBranch(id, …)` or `runAsSystem(…)`.
 
-**Adding a table:** list it in `BRANCH_TABLES` or `NETWORK_TABLES` (`backend/src/database/reference/branch-tables.ts`)
+**Adding a table:** list it in a branch list or in `NETWORK_TABLES` (`backend/src/database/reference/branch-tables.ts`)
 and give a branch table the same column, trigger and policy in its own migration. `branches.smoke.mjs` fails for a table that is
 in neither list.
 
@@ -62,6 +67,12 @@ Migration `1793004300000-Branches` changes the schema only by adding to it; no r
   `LAB_TESTS_MANAGE`, `WEBSITE_MANAGE`, `WEBSITE_SETTINGS`, `PAYMENT_VALIDITY_SET`, `SYSTEM_UPDATE`), so that nobody loses
   access. **Review them in Staff before opening a second branch**: head office accounts see every branch.
 - Everyone else goes to the main branch.
+
+`1793007100000-BranchModules` does the same for the later modules (appointments, visit notes, online payments, SMS, laboratory
+journals, hygiene training). Both work whether or not the database already has those modules.
+
+`MEDICAL_TEMPLATES_MANAGE` works only for head office accounts. An employee of a branch who holds it cannot edit templates until the
+branch is cleared in **Staff**; that also lets them see every branch, so nobody is moved automatically.
 
 **Rolling back.** The previous version does not work on the new schema (its queue counter conflicts with the new key). Restore
 the backup taken before the update, or run `migration:revert` before starting the old version. The revert works only while

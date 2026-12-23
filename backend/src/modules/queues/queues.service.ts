@@ -10,6 +10,7 @@ import { hasAnyPermission } from '../../common/permissions/effective-permissions
 import { shortDoctorName } from '../../common/utils/person.util';
 import { dateInTz } from '../../common/utils/time.util';
 import { AUDIT_MODULES } from '../audit/audit.constants';
+import { Appointment } from '../appointments/entities/appointment.entity';
 import { AuditService } from '../audit/audit.service';
 import { BranchDirectory } from '../branches/branch-directory.service';
 import { DoctorService } from '../doctors/entities/doctor-service.entity';
@@ -36,6 +37,11 @@ const SORTS = { createdAt: 't.createdAt', sequence: 't.sequence', calledAt: 't.c
 const QUEUE_READERS = ['APPOINTMENTS_VIEW', 'APPOINTMENTS_MANAGE'] as const;
 /** Cancelled tickets of this many past days can be restored (moving to today follows the receiptValidityDays setting). */
 const LEFTOVER_DAYS = 7;
+/**
+ * Whose turn it is among the waiting: a booked patient whose time has come, then walk-ins, then those who came before
+ * their time. The doctor's cabinet sorts the same way (`queueTurn` in the frontend).
+ */
+const TURN_SQL = 'CASE WHEN t.appointment_at <= now() THEN 0 WHEN t.appointment_at IS NULL THEN 1 ELSE 2 END';
 const LEFTOVER_STATUSES: QueueStatus[] = [QueueStatus.WAITING, QueueStatus.CALLED, QueueStatus.IN_PROGRESS, QueueStatus.SKIPPED];
 const shiftDate = (day: string, days: number): string => {
   const d = new Date(`${day}T00:00:00Z`);
@@ -185,7 +191,10 @@ export class QueuesService {
         .getMany(),
       base()
         .andWhere('t.status = :w', { w: QueueStatus.WAITING })
-        .orderBy('t.createdAt', 'ASC')
+        .addSelect(TURN_SQL, 'turn')
+        .orderBy('turn', 'ASC')
+        .addOrderBy('t.appointmentAt', 'ASC')
+        .addOrderBy('t.createdAt', 'ASC')
         .take(QUEUE_BOARD_LIMITS.WAITING)
         .getMany(),
     ]);
@@ -260,6 +269,7 @@ export class QueuesService {
     const groups = [...input.groups].sort((a, b) => prefixOf(a).localeCompare(prefixOf(b)));
     const ticketRepo = manager.getRepository(QueueTicket);
     const tickets: QueueTicket[] = [];
+    const booked = await this.bookedTimes(manager, input.paymentId);
     for (const group of groups) {
       const department = group.lines[0].service.department!;
       const number = await this.queueNumbers.next(manager, input.queueDate, department.queuePrefix);
@@ -275,6 +285,7 @@ export class QueuesService {
           departmentId: department.id,
           paymentId: input.paymentId,
           roomNumber: group.doctor.roomNumber,
+          appointmentAt: booked.get(group.doctor.id) ?? null,
           createdById: input.createdById,
           contractUsageId: input.contractUsageId ?? null,
         }),
@@ -291,6 +302,12 @@ export class QueuesService {
       tickets.push(ticket);
     }
     return tickets;
+  }
+
+  /** Doctor → booked time, for the appointments this payment belongs to (also when its tickets are issued again). */
+  private async bookedTimes(manager: EntityManager, paymentId: string): Promise<Map<string, Date>> {
+    const rows = await manager.getRepository(Appointment).find({ where: { paymentId }, select: { id: true, doctorId: true, startsAt: true } });
+    return new Map(rows.map((a) => [a.doctorId, a.startsAt]));
   }
 
   /** 409 when the ticket was cancelled together with its payment or package contract (`restoreBlock`). */

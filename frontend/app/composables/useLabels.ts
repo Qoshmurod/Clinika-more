@@ -97,6 +97,8 @@ export const AUDIT_ACTION_COLOR: Record<AuditAction, BadgeColor> = {
   UPLOAD: 'info',
   SYSTEM_UPDATE: 'primary',
   BOT_ACCESS: 'warning',
+  VIEW: 'neutral',
+  SIGN: 'success',
 }
 
 /** Translated labels + select options for every enum. */

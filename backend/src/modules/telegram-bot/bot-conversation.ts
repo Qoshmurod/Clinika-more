@@ -3,6 +3,7 @@ import { Bot, Context, InlineKeyboard, InputFile, Keyboard } from 'grammy';
 import { fullName } from '../../common/utils/person.util';
 import { formatDate } from '../../common/utils/time.util';
 import { SettingsService } from '../settings/settings.service';
+import { BookingConversation } from './booking-conversation';
 import { AccessMethod, BotDataService, BotPatient, BotResultFile } from './bot-data.service';
 import { BotSessionStore } from './bot-session.store';
 import { botText, buttonOf, isBotLang } from './bot.texts';
@@ -15,7 +16,7 @@ const CAPTION_LIMIT = 1024;
 const BUTTON_LABEL_LIMIT = 60;
 const MINUTE = 60_000;
 
-type PrivateContext = Context & { chat: { id: number }; from: { id: number; username?: string } };
+export type PrivateContext = Context & { chat: { id: number }; from: { id: number; username?: string } };
 
 /** Verified chat (`linked`) or the patients of the chat's last search (`search`). */
 type Scope = 'l' | 's';
@@ -32,7 +33,6 @@ export const resultButtonLabel = (date: string, title: string, p: Pick<BotPatien
 /** The bot's dialogue: language, verified contact, search, results list, sending files. */
 export class BotConversation {
   private readonly logger = new Logger('TelegramBot');
-  private readonly sessions = new BotSessionStore();
   /** Typed searches: 5 per 10 minutes and 20 per day for one Telegram user — brute-forcing names stays slow. */
   private readonly searchLimiter = new SlidingWindowLimiter([
     { windowMs: 10 * MINUTE, max: 5 },
@@ -43,6 +43,8 @@ export class BotConversation {
   constructor(
     private readonly data: BotDataService,
     private readonly settings: SettingsService,
+    private readonly sessions: BotSessionStore,
+    private readonly booking: BookingConversation,
   ) {}
 
   register(bot: Bot): void {
@@ -58,6 +60,7 @@ export class BotConversation {
     this.sessions.sweep();
     this.searchLimiter.sweep();
     this.fileLimiter.sweep();
+    this.booking.sweep();
   }
 
   /** The caption of a result file (title, patient, date, laborant's note), within Telegram's 1024 characters. */
@@ -92,7 +95,13 @@ export class BotConversation {
     }
     const patients = await this.data.verifyPhone(chat, contact.phone_number);
     const pending = this.sessions.takePending(ctx.chat.id);
+    const wantsBooking = !!this.sessions.booking(ctx.chat.id);
     this.sessions.clear(ctx.chat.id);
+    if (wantsBooking) {
+      await ctx.reply(botText(chat.language, 'phoneVerified'), { reply_markup: await this.menu(chat) });
+      await this.booking.start(ctx, chat);
+      return;
+    }
     if (pending) {
       // The name search typed before the number was shared: now it can be checked against the number.
       await ctx.reply(botText(chat.language, 'contactVerified'), { reply_markup: await this.menu(chat) });
@@ -123,7 +132,19 @@ export class BotConversation {
         return;
       }
     }
-    switch (buttonOf(text)) {
+    const button = buttonOf(text);
+    if (!button && (await this.booking.onName(ctx, chat, text))) return;
+    if (button) this.sessions.clearBooking(ctx.chat.id);
+    switch (button) {
+      case 'book':
+        this.sessions.stopSearch(ctx.chat.id);
+        // a chat without a number gets the button that shares it
+        if (!chat.phone) await ctx.reply(botText(chat.language, 'bookNeedContact'), { reply_markup: await this.menu(chat) });
+        await this.booking.start(ctx, chat);
+        return;
+      case 'myBookings':
+        await this.booking.list(ctx, chat);
+        return;
       case 'myResults':
         this.sessions.stopSearch(ctx.chat.id);
         if (!chat.phoneTail) await ctx.reply(botText(chat.language, 'notLinked'), { reply_markup: await this.menu(chat) });
@@ -170,6 +191,10 @@ export class BotConversation {
       await this.data.setLanguage(chat, a);
       await ctx.answerCallbackQuery({ text: botText(a, 'languageSet') });
       await this.welcome(ctx, chat);
+      return;
+    }
+    if (kind === 'bk' || kind === 'ap') {
+      await this.booking.onCallback(ctx, chat, kind, a, b);
       return;
     }
     if (kind === 'more' && (a === 'l' || a === 's')) {
@@ -304,6 +329,7 @@ export class BotConversation {
     const lines = [
       botText(chat.language, 'welcome', { hospital: s.hospitalName }),
       searchFirst ? botText(chat.language, 'askName') : null,
+      (await this.booking.isOpen()) ? botText(chat.language, 'menuBooking') : null,
       botText(chat.language, chat.phoneTail ? 'menuLinked' : searchFirst ? 'contactRequired' : 'welcomeContact'),
     ].filter(Boolean);
     if (searchFirst) this.sessions.startSearch(ctx.chat.id);
@@ -320,6 +346,10 @@ export class BotConversation {
     if (await this.searchEnabled()) kb.text(botText(lang, 'btnSearch'));
     if (chat.phoneTail) kb.text(botText(lang, 'btnMyResults'));
     else kb.requestContact(botText(lang, 'btnShareContact'));
+    if (await this.booking.isOpen()) {
+      kb.row().text(botText(lang, 'btnBook'));
+      if (chat.phoneTail) kb.text(botText(lang, 'btnMyBookings'));
+    }
     kb.row().text(botText(lang, 'btnLanguage'));
     if (chat.phoneTail) kb.text(botText(lang, 'btnLogout'));
     return kb.resized().persistent();

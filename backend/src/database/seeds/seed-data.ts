@@ -110,11 +110,15 @@ export interface SeedUser {
   profession?: string;
   birthDate?: string;
   doctor?: { specialty: string; roomNumber: string; serviceCodes: string[]; workSchedule: WorkSchedule };
+  /** The password was generated for this account, so it is not a known default that must be changed. */
+  randomPassword?: boolean;
   /** Preset role (by name) assigned when the account is created. */
   roleName?: string;
   /** Direct grants added when the account is created. */
   grants?: { permission: PermissionCode; canGrant: boolean }[];
 }
+
+const grantAll = (permissions: PermissionCode[]): { permission: PermissionCode; canGrant: boolean }[] => permissions.map((permission) => ({ permission, canGrant: false }));
 
 /**
  * Demo accounts: registrar, manager, doctors — password = login. Created only with SEED_DEMO_DATA=true (spec D16):
@@ -151,6 +155,17 @@ export const SEED_STAFF: SeedUser[] = [
     login: 'doctor04', password: 'doctor04', role: Role.DOCTOR, firstName: 'Malika', lastName: 'Yusupova', middleName: 'Shavkatovna',
     gender: Gender.FEMALE, phone: '+998901110204', email: 'yusupova@shifo.uz', profession: 'Laborant-shifokor', birthDate: '1990-08-08',
     doctor: { specialty: 'Laborant', roomNumber: '101', serviceCodes: ['LAB-001', 'LAB-002', 'LAB-003', 'LAB-004'], workSchedule: WEEKDAY_SCHEDULE },
+    grants: grantAll(['LAB_RESULTS_VIEW', 'LAB_RESULTS_MANAGE', 'SAMPLES_VIEW', 'SAMPLES_MANAGE', 'LAB_DISPOSALS_ENTER', 'LAB_REFERRALS_MANAGE', 'LAB_REPORTS_ENTER', 'REAGENTS_VIEW', 'REAGENTS_STOCK', 'CONTROL_RUNS_ENTER', 'INVENTORY_COUNT', 'QC_ENTER', 'TEMPERATURE_ENTER', 'ANALYZER_COUNTS_ENTER']),
+  },
+  {
+    login: 'labhead01', password: 'labhead01', role: Role.STAFF, firstName: 'Gulchehra', lastName: 'Nazarova', middleName: 'Botirovna',
+    gender: Gender.FEMALE, phone: '+998901110206', email: 'labhead01@shifo.uz', profession: 'Laboratoriya mudiri', birthDate: '1975-05-19',
+    grants: grantAll([
+      'LAB_RESULTS_VIEW', 'LAB_RESULTS_MANAGE', 'SAMPLES_VIEW', 'SAMPLES_MANAGE', 'LAB_DISPOSALS_ENTER', 'LAB_REFERRALS_MANAGE', 'LAB_TESTS_MANAGE', 'LAB_REPORTS_ENTER', 'LAB_REPORTS_APPROVE',
+      'REAGENTS_VIEW', 'REAGENTS_STOCK', 'REAGENTS_MANAGE', 'EQUIPMENT_VIEW', 'EQUIPMENT_MANAGE', 'QC_ENTER', 'QC_MANAGE', 'TEMPERATURE_ENTER', 'ANALYZER_COUNTS_ENTER',
+      'CONTROL_REPORTS_VIEW', 'REAGENT_NORMS_MANAGE', 'INVENTORY_COUNT', 'REAGENT_WRITEOFF_APPROVE', 'CONTROL_RUNS_ENTER',
+      'LAB_FINDINGS_MANAGE', 'LAB_JOURNALS_VIEW', 'HYGIENE_TRAINING_MANAGE', 'HYGIENE_TRAINING_APPROVE',
+    ]),
   },
   {
     login: 'doctor05', password: 'doctor05', role: Role.DOCTOR, firstName: 'Otabek', lastName: 'Rahimov', middleName: 'Erkinovich',

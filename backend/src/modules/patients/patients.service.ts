@@ -34,7 +34,8 @@ export type PatientWithContracts = Patient & { orgContracts: OrgContractRef[] };
 export interface PatientHistory {
   payments: Payment[];
   tickets: QueueTicket[];
-  visits: Visit[];
+  /** Dates only: the texts are read through the medical record, where access is checked and audited. */
+  visits: Omit<Visit, 'complaint' | 'diagnosis' | 'notes'>[];
 }
 
 @Injectable()
@@ -131,7 +132,12 @@ export class PatientsService {
         .orderBy('t.createdAt', 'DESC')
         .take(100)
         .getMany(),
-      this.dataSource.getRepository(Visit).find({ where: { patientId: id }, order: { startedAt: 'DESC' }, take: 100 }),
+      this.dataSource.getRepository(Visit).find({
+        where: { patientId: id },
+        select: { id: true, queueTicketId: true, patientId: true, doctorId: true, status: true, startedAt: true, endedAt: true, createdAt: true },
+        order: { startedAt: 'DESC' },
+        take: 100,
+      }),
     ]);
     for (const t of tickets) {
       t.services = (t.ticketServices ?? []).map((ts) => ({ id: ts.serviceId, name: ts.serviceName }));
@@ -212,7 +218,7 @@ export class PatientsService {
   }
 
   /**
-   * Deletes a patient without any history (spec §8.2): no payment (deleted ones included), ticket, visit or package
+   * Deletes a patient without any history (spec §8.2): no payment (deleted ones included), ticket, visit, appointment or package
    * contract — otherwise 409 PATIENT_HAS_HISTORY. Kiosk requests reach a patient only through a payment.
    * Organization-contract list rows go with the patient (ON DELETE CASCADE).
    */
@@ -224,6 +230,7 @@ export class PatientsService {
         `SELECT EXISTS (SELECT 1 FROM payments WHERE patient_id = $1)
              OR EXISTS (SELECT 1 FROM queue_tickets WHERE patient_id = $1)
              OR EXISTS (SELECT 1 FROM visits WHERE patient_id = $1)
+             OR EXISTS (SELECT 1 FROM appointments WHERE patient_id = $1)
              OR EXISTS (SELECT 1 FROM patient_contracts WHERE patient_id = $1) AS used,
                 (SELECT count(*)::int FROM contract_clients WHERE patient_id = $1) AS memberships`,
         [id],
@@ -231,7 +238,7 @@ export class PatientsService {
       if (used) {
         throw new ConflictException({
           code: 'PATIENT_HAS_HISTORY',
-          message: 'Bemorning to‘lov, navbat, ko‘rik yoki shartnoma tarixi bor — uni o‘chirib bo‘lmaydi',
+          message: 'Bemorning to‘lov, navbat, ko‘rik, qabulga yozilish yoki shartnoma tarixi bor — uni o‘chirib bo‘lmaydi',
         });
       }
       await manager.getRepository(Patient).delete(id);

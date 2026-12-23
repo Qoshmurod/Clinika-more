@@ -10,7 +10,7 @@ import { SettingsService } from '../settings/settings.service';
 import { daysBetween } from './domain/reagent-control';
 import { StageStopClearDto, StageStopDto, StageStopQueryDto } from './dto/lab-control.dto';
 import { LabStageStop } from './entities/reagent-control.entities';
-import { LINE_QTY_SQL, REGISTERED_FROM_SQL } from './registered-tests';
+import { LINE_QTY_SQL, REGISTERED_FROM_SQL, STAGE_REACHED_SQL } from './registered-tests';
 import { NORM_BACKFILL_DAYS, ReagentControlService } from './reagent-control.service';
 
 type UserRef = { id: string; firstName: string; lastName: string } | null;
@@ -22,6 +22,8 @@ export interface StageStopLine {
   patient: string;
   quantity: number;
   service: { id: string; name: string; code: string };
+  /** another laboratory does it: without a mark no stage is counted */
+  sentOut: boolean;
   /** null = all stages done */
   stop: { stage: number; reason: string | null; by: UserRef; at: Date } | null;
 }
@@ -63,10 +65,10 @@ export class StageStopsService {
         [ids],
       ),
       this.dataSource.query<
-        { id: string; ticket_number: string; patient: string; quantity: string; service_id: string; stage: number | null; reason: string | null; by_id: string | null; by_first: string | null; by_last: string | null; at: Date | null }[]
+        { id: string; ticket_number: string; patient: string; quantity: string; service_id: string; stage: number | null; reached: number; reason: string | null; by_id: string | null; by_first: string | null; by_last: string | null; at: Date | null }[]
       >(
         `SELECT qts.id, t.ticket_number, trim(concat_ws(' ', pt.last_name, pt.first_name)) AS patient, ${LINE_QTY_SQL} AS quantity, qts.service_id,
-                st.stage, st.reason, u.id AS by_id, u.first_name AS by_first, u.last_name AS by_last, st.updated_at AS at
+                st.stage, ${STAGE_REACHED_SQL} AS reached, st.reason, u.id AS by_id, u.first_name AS by_first, u.last_name AS by_last, st.updated_at AS at
            ${REGISTERED_FROM_SQL}
            JOIN patients pt ON pt.id = t.patient_id
            LEFT JOIN lab_stage_stops st ON st.ticket_service_id = qts.id
@@ -88,6 +90,7 @@ export class StageStopsService {
           patient: l.patient,
           quantity: Number(l.quantity),
           service,
+          sentOut: Number(l.reached) === 0,
           stop: l.stage === null ? null : { stage: Number(l.stage), reason: l.reason, by: l.by_id ? { id: l.by_id, firstName: l.by_first ?? '', lastName: l.by_last ?? '' } : null, at: l.at! },
         };
       }),

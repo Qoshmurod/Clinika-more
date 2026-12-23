@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import * as QRCode from 'qrcode';
 import { DataSource, EntityManager, In, SelectQueryBuilder } from 'typeorm';
 import { SEQUENCES } from '../../common/constants/app.constants';
 import { AuditAction, PaymentMethod, PaymentStatus, PaymentTransactionType, QueueStatus } from '../../common/constants/enums';
@@ -26,6 +27,7 @@ import { RealtimeService } from '../realtime/realtime.service';
 import { SettingsService } from '../settings/settings.service';
 import { TelegramBotService } from '../telegram-bot/telegram-bot.service';
 import { Visit } from '../visits/entities/visit.entity';
+import { assertNoOnlineMoney, assertNotHeldOnline, fiscalReceiptUrls, paymeMoney } from '../online-payments/online-guard';
 import { checkEditable, checkTicketsChangeable, EditBlockReason } from './domain/payment-edit-rules';
 import { scopePaymentView } from './domain/payment-scope-view';
 import { computePaymentState, FINAL_PAYMENT_STATUSES, refundableAmount } from './domain/payment-status';
@@ -208,7 +210,7 @@ export class PaymentsService {
   }
 
   /** Adds a PAYMENT transaction to a locked payment and recomputes its state. The caller owns the transaction and audit. */
-  async applyPayment(manager: EntityManager, payment: Payment, input: ApplyPaymentInput, userId: string): Promise<Payment> {
+  async applyPayment(manager: EntityManager, payment: Payment, input: ApplyPaymentInput, userId: string | null): Promise<Payment> {
     const amount = roundMoney(input.amount);
     if (FINAL_PAYMENT_STATUSES.includes(payment.status)) throw new ConflictException(`Payment is ${payment.status}`);
     if (payment.remainingAmount <= 0) throw new ConflictException('Payment is already fully paid');
@@ -234,7 +236,7 @@ export class PaymentsService {
   }
 
   /** Adds a REFUND transaction to a locked payment and recomputes its state. The caller owns the transaction and audit. */
-  async applyRefund(manager: EntityManager, payment: Payment, input: ApplyRefundInput, userId: string): Promise<Payment> {
+  async applyRefund(manager: EntityManager, payment: Payment, input: ApplyRefundInput, userId: string | null): Promise<Payment> {
     if (payment.status === PaymentStatus.CANCELLED) throw new ConflictException('Payment is cancelled');
     const refundable = refundableAmount(payment);
     if (refundable <= 0) throw new ConflictException('Nothing to refund');
@@ -263,6 +265,7 @@ export class PaymentsService {
     const status = await this.dataSource.transaction(async (manager) => {
       const payment = await this.lockPayment(manager, id);
       this.assertNotContractPayment(payment);
+      await assertNotHeldOnline(manager, id);
       const before = { paidAmount: payment.paidAmount, status: payment.status };
       await this.applyPayment(manager, payment, dto, user.id);
       await this.audit.log(
@@ -293,7 +296,12 @@ export class PaymentsService {
       if (payment.status === PaymentStatus.CANCELLED) throw new ConflictException('Payment is cancelled');
       const refundable = refundableAmount(payment);
       if (refundable <= 0) throw new ConflictException('Nothing to refund');
+      await assertNotHeldOnline(manager, id);
       const amount = roundMoney(amountInput ?? refundable);
+      const viaPayme = await paymeMoney(manager, id);
+      if (amount > roundMoney(refundable - viaPayme)) {
+        throw new ConflictException({ code: 'ONLINE_REFUND_AT_PROVIDER', message: `${viaPayme} was paid through Payme — refund it in the Payme Business cabinet, it is booked here by itself` });
+      }
       const before = { refundedAmount: payment.refundedAmount, status: payment.status };
       await this.applyRefund(manager, payment, { amount, reason }, user.id);
       const cancelledTickets =
@@ -327,6 +335,7 @@ export class PaymentsService {
       const payment = await this.lockPayment(manager, id);
       this.assertNotContractPayment(payment);
       if (payment.status === PaymentStatus.CANCELLED) throw new ConflictException('Payment is already cancelled');
+      await assertNotHeldOnline(manager, id);
       await this.dayClose.assertOpen(manager, await this.paymentDays(manager, payment));
       if (roundMoney(payment.paidAmount - payment.refundedAmount) > 0) {
         throw new ConflictException('Payment has money received — refund it instead of cancelling');
@@ -372,6 +381,8 @@ export class PaymentsService {
     const { cancelled, status, payment: removedPayment } = await this.dataSource.transaction(async (manager) => {
       const payment = await this.lockPayment(manager, id);
       this.assertNotContractPayment(payment);
+      await assertNotHeldOnline(manager, id);
+      await assertNoOnlineMoney(manager, id);
       await this.dayClose.assertOpen(manager, await this.paymentDays(manager, payment));
       // Lock order: payment → day lock → tickets (same as cancel / refund), so a doctor cannot start a visit meanwhile
       const tickets = await manager
@@ -469,6 +480,8 @@ export class PaymentsService {
         if (check.reason === 'CONTRACT_PAYMENT') this.assertNotContractPayment(payment);
         throw new ConflictException({ code: 'PAYMENT_NOT_EDITABLE', message: EDIT_BLOCK_MESSAGES[check.reason], details: { reason: check.reason } });
       }
+      await assertNotHeldOnline(manager, id);
+      if (moneyChanged) await assertNoOnlineMoney(manager, id);
       // 4.5: the created day and every movement day must be open (same advisory lock as the day close)
       await this.dayClose.assertOpen(manager, [dateInTz(tz, payment.createdAt), ...txs.map((t) => dateInTz(tz, t.createdAt))]);
 
@@ -636,12 +649,13 @@ export class PaymentsService {
 
   async receipt(id: string, manager: EntityManager = this.dataSource.manager, scope: PaymentScope = null): Promise<Receipt> {
     const payment = await this.findOne(id, manager, scope);
-    return this.buildReceipt(payment, payment.queueTickets ?? []);
+    return this.buildReceipt(payment, payment.queueTickets ?? [], manager);
   }
 
-  async buildReceipt(payment: Payment, tickets: QueueTicket[]): Promise<Receipt> {
+  async buildReceipt(payment: Payment, tickets: QueueTicket[], manager: EntityManager = this.dataSource.manager): Promise<Receipt> {
     const s = await this.settings.getAll();
     const invite = await this.telegramBot.receiptInvite([...new Set(payment.items.map((i) => i.departmentId))]);
+    const fiscal = await fiscalReceiptUrls(manager, payment.id);
     return {
       hospitalName: s.hospitalName,
       hospitalPhone: s.phone,
@@ -670,6 +684,7 @@ export class PaymentsService {
       })),
       telegramBotUrl: invite?.url ?? null,
       telegramQr: invite?.qr ?? null,
+      fiscal: await Promise.all(fiscal.map(async (url) => ({ url, qr: await QRCode.toDataURL(url, { errorCorrectionLevel: 'M', margin: 1, width: 320 }) }))),
     };
   }
 
@@ -678,7 +693,7 @@ export class PaymentsService {
     const tr = translator(lang);
     const r = await this.receipt(id, undefined, scope);
     const tz = await this.settings.getTimezone();
-    const height = 330 + r.items.length * 26 + r.tickets.length * 95 + (r.contractNumber ? 14 : 0) + (r.validUntil ? 14 : 0) + (r.telegramQr ? 130 : 0);
+    const height = 330 + r.items.length * 26 + r.tickets.length * 95 + (r.contractNumber ? 14 : 0) + (r.validUntil ? 14 : 0) + (r.telegramQr ? 130 : 0) + r.fiscal.length * 130;
     const doc = createPdf({ size: [RECEIPT_WIDTH, height], margin: RECEIPT_MARGIN, info: { Title: `${tr('receipt.title')} ${r.receiptNumber}` } });
     const width = RECEIPT_WIDTH - RECEIPT_MARGIN * 2;
     const line = () => {
@@ -721,14 +736,16 @@ export class PaymentsService {
       doc.font(PDF_FONTS.BOLD).fontSize(10).text(`${tr('receipt.room')}: ${t.roomNumber ?? '-'}`, { align: 'center', width });
       doc.font(PDF_FONTS.REGULAR).fontSize(7.5).text(`${t.doctorName} · ${t.departmentName}`, { align: 'center', width });
     }
-    if (r.telegramQr) {
+    const qrBlock = (title: string, qr: string) => {
       line();
-      doc.font(PDF_FONTS.BOLD).fontSize(8).text(tr('receipt.telegram'), RECEIPT_MARGIN, doc.y, { align: 'center', width });
+      doc.font(PDF_FONTS.BOLD).fontSize(8).text(title, RECEIPT_MARGIN, doc.y, { align: 'center', width });
       const size = 90;
       const top = doc.y + 4;
-      doc.image(Buffer.from(r.telegramQr.split(',')[1], 'base64'), RECEIPT_MARGIN + (width - size) / 2, top, { width: size, height: size });
+      doc.image(Buffer.from(qr.split(',')[1], 'base64'), RECEIPT_MARGIN + (width - size) / 2, top, { width: size, height: size });
       doc.y = top + size + 4;
-    }
+    };
+    for (const f of r.fiscal) qrBlock(tr('receipt.fiscal'), f.qr);
+    if (r.telegramQr) qrBlock(tr('receipt.telegram'), r.telegramQr);
     line();
     if (r.footer) doc.fontSize(7.5).text(r.footer, RECEIPT_MARGIN, doc.y, { align: 'center', width });
     return { buffer: await pdfToBuffer(doc), filename: `receipt-${r.receiptNumber}.pdf` };
@@ -761,7 +778,7 @@ export class PaymentsService {
    * SHARE) — otherwise edit (payment lock → day lock) and close (day lock → FK on the payment) would deadlock.
    * `withDeleted` lets the edit answer `409 PAYMENT_NOT_EDITABLE (DELETED)` instead of 404.
    */
-  private async lockPayment(manager: EntityManager, id: string, withDeleted = false): Promise<Payment> {
+  async lockPayment(manager: EntityManager, id: string, withDeleted = false): Promise<Payment> {
     const payment = await manager.getRepository(Payment).findOne({ where: { id }, withDeleted, lock: { mode: 'for_no_key_update' } });
     if (!payment) throw new NotFoundException('Payment not found');
     return payment;

@@ -7,6 +7,7 @@ import { groupVerifyCode, ResultStampService } from '../lab-results/result-stamp
 import { KIND_LABEL } from '../sampling-acts/domain/act-rules';
 import { SettingsService } from '../settings/settings.service';
 import { formatRequirement } from './domain/conformity';
+import { externalLines } from '../lab-referrals/domain/referral';
 import type { ProtocolValueView, TestProtocolView } from './test-protocols.service';
 
 const MARGIN = 42;
@@ -85,6 +86,10 @@ export class TestProtocolPdfService {
       })),
       { fontSize: 9, bottom: BOTTOM },
     );
+    for (const line of externalLines(p.external, new Set(p.values.filter((v) => v.value).map((v) => v.testId)))) {
+      doc.y += 6;
+      doc.font(PDF_FONTS.REGULAR).fontSize(9).fillColor(PDF_COLOR.text).text(line, MARGIN, doc.y, { width });
+    }
     if (p.note) {
       doc.y += 8;
       doc.font(PDF_FONTS.REGULAR).fontSize(9).fillColor(PDF_COLOR.text).text(`Izoh: ${p.note}`, MARGIN, doc.y, { width });

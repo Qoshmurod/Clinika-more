@@ -256,6 +256,14 @@ ${text.slice(0, 1000)}`);
     };
   }
 
+  /** Active chats whose verified number is this one. */
+  async chatsForPhone(phone: string): Promise<TelegramChat[]> {
+    const tail = phoneTail(phone);
+    if (tail.length !== 9) return [];
+    const chats = await this.dataSource.getRepository(TelegramChat).find({ where: { phoneTail: tail, isActive: true } });
+    return chats.filter((c) => samePhone(c.phone, phone));
+  }
+
   /** Active chats verified with the patient's current phone, and the patient's name for the message. */
   async chatsForPatient(patientId: string): Promise<{ chats: TelegramChat[]; patientName: string }> {
     const patient = await this.dataSource.getRepository(Patient).findOne({ where: { id: patientId }, select: { id: true, phone: true, firstName: true, lastName: true } });

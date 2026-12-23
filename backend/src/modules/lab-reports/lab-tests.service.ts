@@ -53,7 +53,7 @@ export class LabTestsService {
   async create(dto: CreateLabTestDto, user: AuthUser, meta: RequestMeta): Promise<LabTestView> {
     const id = await this.dataSource.transaction(async (manager) => {
       await this.assertCodeFree(manager, dto.code);
-      this.assertShape(dto.resultType ?? 'NUMBER', dto.options ?? [], dto.ranges ?? []);
+      this.assertShape(dto.resultType ?? 'NUMBER', dto.options ?? [], dto.positiveAnswers ?? [], dto.ranges ?? []);
       const repo = manager.getRepository(LabTest);
       const saved = await repo.save(
         repo.create({
@@ -62,7 +62,12 @@ export class LabTestsService {
           unit: dto.unit ?? null,
           resultType: dto.resultType ?? 'NUMBER',
           options: dto.options ?? [],
+          positiveAnswers: dto.positiveAnswers ?? [],
           decimals: dto.decimals ?? 1,
+          deltaPercent: dto.deltaPercent ?? null,
+          deltaAbsolute: dto.deltaAbsolute ?? null,
+          deltaDays: dto.deltaDays ?? null,
+          deltaAnswer: dto.deltaAnswer ?? false,
           method: dto.method ?? null,
           sortOrder: dto.sortOrder ?? 0,
           isActive: dto.isActive ?? true,
@@ -86,14 +91,19 @@ export class LabTestsService {
       if (dto.code !== undefined && dto.code.toLowerCase() !== test.code.toLowerCase()) await this.assertCodeFree(manager, dto.code, id);
       const { ranges, ...fields } = dto;
       const next = { ...test, ...fields };
-      this.assertShape(next.resultType, next.options, ranges ?? test.ranges ?? []);
+      this.assertShape(next.resultType, next.options, next.positiveAnswers, ranges ?? test.ranges ?? []);
       await manager.getRepository(LabTest).update(id, {
         code: next.code,
         name: next.name,
         unit: next.unit,
         resultType: next.resultType,
         options: next.options,
+        positiveAnswers: next.positiveAnswers,
         decimals: next.decimals,
+        deltaPercent: next.deltaPercent,
+        deltaAbsolute: next.deltaAbsolute,
+        deltaDays: next.deltaDays,
+        deltaAnswer: next.deltaAnswer,
         method: next.method,
         sortOrder: next.sortOrder,
         isActive: next.isActive,
@@ -106,7 +116,7 @@ export class LabTestsService {
           module: AUDIT_MODULES.LAB_REPORTS,
           entity: 'LabTest',
           entityId: id,
-          oldValue: { code: test.code, name: test.name, unit: test.unit, ranges: sortRanges(test.ranges ?? []).map(rangeOut) },
+          oldValue: { code: test.code, name: test.name, unit: test.unit, positiveAnswers: test.positiveAnswers, deltaPercent: test.deltaPercent, deltaAbsolute: test.deltaAbsolute, deltaDays: test.deltaDays, deltaAnswer: test.deltaAnswer, ranges: sortRanges(test.ranges ?? []).map(rangeOut) },
           newValue: { ...dto },
           description: `Lab test updated: ${next.code} ${next.name}`,
           meta,
@@ -180,8 +190,11 @@ export class LabTestsService {
     if (await qb.getExists()) throw new ConflictException({ message: 'This code is already used', code: 'LAB_TEST_CODE_TAKEN' });
   }
 
-  private assertShape(type: string, options: string[], ranges: Pick<LabTestRangeDto, 'low' | 'high' | 'ageFromMonths' | 'ageToMonths'>[]): void {
+  private assertShape(type: string, options: string[], positiveAnswers: string[], ranges: Pick<LabTestRangeDto, 'low' | 'high' | 'ageFromMonths' | 'ageToMonths'>[]): void {
     if (type === 'OPTION' && options.length < 2) throw new BadRequestException('A choice test needs at least two answers');
+    if (positiveAnswers.length && (type === 'NUMBER' || (type === 'OPTION' && !positiveAnswers.every((a) => options.includes(a))))) {
+      throw new BadRequestException('A positive answer must be one of the answers');
+    }
     for (const r of ranges) {
       if (r.low != null && r.high != null && r.high < r.low) throw new BadRequestException('Range: the upper limit is below the lower one');
       if (r.ageFromMonths != null && r.ageToMonths != null && r.ageToMonths <= r.ageFromMonths) throw new BadRequestException('Range: wrong age band');

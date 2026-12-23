@@ -1,6 +1,8 @@
 import { Column, CreateDateColumn, Entity, OneToMany, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 import { LabTestRange } from './lab-test-range.entity';
 
+const nullableNumber = { to: (v: number | null) => v, from: (v: string | null) => (v == null ? null : Number(v)) };
+
 export const LAB_RESULT_TYPES = ['NUMBER', 'TEXT', 'OPTION'] as const;
 export type LabResultType = (typeof LAB_RESULT_TYPES)[number];
 
@@ -27,9 +29,29 @@ export class LabTest {
   @Column({ type: 'jsonb', default: () => "'[]'::jsonb" })
   options: string[];
 
+  /** TEXT / OPTION: answers the laboratory counts as positive. Empty: this test never makes a finding. */
+  @Column({ type: 'jsonb', default: () => "'[]'::jsonb" })
+  positiveAnswers: string[];
+
   /** Digits after the decimal point on the printed result. */
   @Column({ type: 'smallint', default: 1 })
   decimals: number;
+
+  /** NUMBER: warn when the value differs from the patient's previous one by more than this share of it, %. */
+  @Column({ type: 'numeric', precision: 7, scale: 2, nullable: true, transformer: nullableNumber })
+  deltaPercent: number | null;
+
+  /** NUMBER: the same as a difference in the unit of the test. */
+  @Column({ type: 'numeric', precision: 14, scale: 4, nullable: true, transformer: nullableNumber })
+  deltaAbsolute: number | null;
+
+  /** A previous result older than this many days gives no warning. Empty: any age. */
+  @Column({ type: 'int', nullable: true })
+  deltaDays: number | null;
+
+  /** TEXT / OPTION: warn when the answer is not the same as the previous one. */
+  @Column({ default: false })
+  deltaAnswer: boolean;
 
   @Column({ type: 'varchar', length: 200, nullable: true })
   method: string | null;

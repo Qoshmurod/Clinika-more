@@ -39,6 +39,8 @@ export interface LabResultView {
   createdAt: Date;
   /** Telegram chats the result reached / failed to reach. */
   delivery: { sent: number; failed: number };
+  /** SMS notice about it; null = none was sent. */
+  sms: 'SENT' | 'DELIVERED' | 'FAILED' | null;
   verifyCode: string;
   /** Null: waiting for the lab head's approval (the patient does not see it yet). */
   releasedAt: Date | null;
@@ -88,6 +90,11 @@ export interface PendingResults {
 export const PENDING_WINDOW_DAYS = 7;
 const PENDING_LIMIT = 100;
 
+/** Ticket `t` with its payment `p`: paid, or billed to an organization / patient contract. */
+const PAID_VISIT = `(t.contract_usage_id IS NOT NULL
+               OR p.status = 'PAID'
+               OR (p.status IN ('PARTIALLY_PAID', 'UNPAID') AND (p.contract_id IS NOT NULL OR p.patient_contract_id IS NOT NULL)))`;
+
 /**
  * Results among `ids` whose visit is not paid: no visit, a cancelled / refunded / deleted / unpaid payment. Billing to an
  * organization or a patient contract counts as paid. Must match `PAID_VISIT_SQL` users (bot lists, deliveries).
@@ -99,11 +106,9 @@ export const UNPAID_RESULT_SQL = `
        SELECT 1 FROM queue_tickets t
          LEFT JOIN payments p ON p.id = t.payment_id AND p.deleted_at IS NULL
         WHERE t.id = r.queue_ticket_id
-          AND (t.contract_usage_id IS NOT NULL
-               OR p.status = 'PAID'
-               OR (p.status IN ('PARTIALLY_PAID', 'UNPAID') AND (p.contract_id IS NOT NULL OR p.patient_contract_id IS NOT NULL))))`;
+          AND ${PAID_VISIT})`;
 
-const present = (r: LabResult, delivery: { sent: number; failed: number }, awaitingPayment = false): LabResultView => ({
+const present = (r: LabResult, delivery: { sent: number; failed: number }, awaitingPayment = false, sms: LabResultView['sms'] = null): LabResultView => ({
   id: r.id,
   patientId: r.patientId,
   queueTicketId: r.queueTicketId,
@@ -116,6 +121,7 @@ const present = (r: LabResult, delivery: { sent: number; failed: number }, await
   createdBy: pickUserRef(r.createdBy),
   createdAt: r.createdAt,
   delivery,
+  sms,
   verifyCode: r.verifyCode,
   releasedAt: r.releasedAt,
   labReportId: r.labReportId,
@@ -164,10 +170,11 @@ export class LabResultsService {
       .getMany();
     const counts = await this.deliveryCounts(results.map((r) => r.id));
     const unpaid = await this.unpaid(results.map((r) => r.id));
+    const sms = await this.smsNotices(results.map((r) => r.id));
     const tail = phoneTail(patient.phone);
     const chats = tail.length === 9 ? await this.dataSource.getRepository(TelegramChat).find({ where: { phoneTail: tail, isActive: true }, select: { id: true, phone: true } }) : [];
     const telegramLinked = chats.some((c) => samePhone(c.phone, patient.phone));
-    return { items: results.map((r) => present(r, counts.get(r.id) ?? { sent: 0, failed: 0 }, unpaid.has(r.id))), telegramLinked };
+    return { items: results.map((r) => present(r, counts.get(r.id) ?? { sent: 0, failed: 0 }, unpaid.has(r.id), sms.get(r.id))), telegramLinked };
   }
 
   /** The file with its verification QR code; `original` (LAB_RESULTS_MANAGE) gives the file exactly as uploaded. */
@@ -175,9 +182,7 @@ export class LabResultsService {
     const result = await this.dataSource.getRepository(LabResult).createQueryBuilder('r').addSelect('r.fileData').where('r.id = :id', { id }).getOne();
     if (!result?.fileData) throw new NotFoundException('Lab result not found');
     await this.assertCanRead(user, result.patientId);
-    if (!user.isSuperAdmin && (await this.unpaid([id])).has(id)) {
-      throw new ConflictException({ code: 'RESULT_UNPAID', message: 'Tashrif to‘lanmagan: natija to‘lovdan keyin beriladi' });
-    }
+    if (!user.isSuperAdmin && (await this.unpaid([id])).has(id)) throw this.unpaidError();
     const file = { name: result.fileName, mime: result.fileMime, data: result.fileData };
     if (original) {
       if (!hasAnyPermission(user, ['LAB_RESULTS_MANAGE'])) throw new ForbiddenException('The original file needs LAB_RESULTS_MANAGE');
@@ -196,6 +201,20 @@ export class LabResultsService {
     if (!ids.length || !(await this.settings.getAll()).resultsRequirePayment) return new Set();
     const rows = await this.dataSource.query<{ id: string }[]>(UNPAID_RESULT_SQL, [ids]);
     return new Set(rows.map((r) => r.id));
+  }
+
+  /** The payment rule for a document given out before the result file exists (a preliminary result). */
+  async assertVisitPaid(ticketId: string | null, user: AuthUser): Promise<void> {
+    if (user.isSuperAdmin || !(await this.settings.getAll()).resultsRequirePayment) return;
+    const paid: unknown[] = await this.dataSource.query(
+      `SELECT 1 FROM queue_tickets t LEFT JOIN payments p ON p.id = t.payment_id AND p.deleted_at IS NULL WHERE t.id = $1 AND ${PAID_VISIT}`,
+      [ticketId],
+    );
+    if (!paid.length) throw this.unpaidError();
+  }
+
+  private unpaidError(): ConflictException {
+    return new ConflictException({ code: 'RESULT_UNPAID', message: 'Tashrif to‘lanmagan: natija to‘lovdan keyin beriladi' });
   }
 
   /** Released results of the visits of a payment (the bot delivers them once it is paid). */
@@ -491,6 +510,15 @@ export class LabResultsService {
     if (!result) throw new NotFoundException('Lab result not found');
     const counts = await this.deliveryCounts([id]);
     return present(result, counts.get(id) ?? { sent: 0, failed: 0 }, (await this.unpaid([id])).has(id));
+  }
+
+  private async smsNotices(resultIds: string[]): Promise<Map<string, LabResultView['sms']>> {
+    if (!resultIds.length) return new Map();
+    const rows = await this.dataSource.query<{ id: string; status: LabResultView['sms'] }[]>(
+      `SELECT lab_result_id AS id, status FROM sms_messages WHERE lab_result_id = ANY($1::uuid[]) AND status IN ('SENT', 'DELIVERED', 'FAILED') AND NOT is_test`,
+      [resultIds],
+    );
+    return new Map(rows.map((r) => [r.id, r.status]));
   }
 
   /** Sent / failed delivery counts per result, one grouped query. */

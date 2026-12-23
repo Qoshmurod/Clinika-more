@@ -73,7 +73,7 @@ export const monthsBetween = (from: string, to: string): string[] => {
 /**
  * "Xodim bo‘yicha sarf": how much reagent each person's analyses should have used (analyses × current norm).
  * An analysis belongs to whoever started its sample's analysis (or marked it ready), else to the ticket's doctor;
- * a control run to whoever entered it. Uses today's norms, so a period before a norm change is an estimate.
+ * a control run to whoever entered it. Analyses done by another laboratory are left out. Uses today's norms, so a period before a norm change is an estimate.
  */
 @Injectable()
 export class StaffUsageService {
@@ -103,12 +103,12 @@ export class StaffUsageService {
               sum(${LINE_QTY_SQL}) AS tests, 0 AS controls
          ${REGISTERED_FROM_SQL}
          LEFT JOIN doctors d ON d.id = t.doctor_id
-        WHERE t.queue_date BETWEEN $1 AND $2 AND qts.service_id IN (SELECT service_id FROM normed)
+        WHERE t.queue_date BETWEEN $1 AND $2 AND qts.service_id IN (SELECT service_id FROM normed) AND ${STAGE_REACHED_SQL} > 0
         GROUP BY 1, 2, 3, 4
        UNION ALL
        SELECT coalesce(ls.analysis_started_by_id, tp.created_by_id), ps.service_id, to_char(ps.day, 'YYYY-MM'), ${SITE_STAGE_REACHED_SQL}, sum(ps.quantity), 0
          ${SITE_TESTS_FROM_SQL}
-        WHERE ps.day BETWEEN $1 AND $2 AND ps.service_id IN (SELECT service_id FROM normed)
+        WHERE ps.day BETWEEN $1 AND $2 AND ps.service_id IN (SELECT service_id FROM normed) AND ${SITE_STAGE_REACHED_SQL} > 0
         GROUP BY 1, 2, 3, 4
        UNION ALL
        SELECT created_by_id, service_id, to_char(day, 'YYYY-MM'), 32767, 0, sum(runs) FROM reagent_control_runs

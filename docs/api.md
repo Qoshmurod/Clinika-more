@@ -66,6 +66,7 @@ If the user has `mustChangePassword = true`, every endpoint except `GET /auth/me
 ### 1.4a Branch — `X-Branch-Id`
 
 Details: [branches.md](branches.md). Head office accounts (`branchId = null`) send the id of the branch they work in, or `all`. Without the header: the only open branch, or `all` when there are several. Employees of a branch send nothing (their own id is accepted). In the `all` scope requests that change branch data return `400 BRANCH_REQUIRED`. Records of a branch carry `branchId`.
+If the user's account type or role must use two-factor sign-in and no app is connected, every endpoint except `/auth/two-factor*`, `GET /auth/me`, `POST /auth/change-password`, `POST /auth/logout`, `POST /auth/refresh` returns `403` with code `TWO_FACTOR_SETUP_REQUIRED`.
 
 ### 1.5 Business error codes
 
@@ -76,11 +77,16 @@ Returned as `error.code`; the frontend maps them to i18n. Extra data sits in `er
 | `DAY_CLOSED` | 409 | Editing, deleting or cancelling a payment whose creation day or any money-movement day is closed (a super admin must reopen the day) |
 | `DAY_ALREADY_CLOSED` | 409 | `POST /day-close` for a day that already has a closure |
 | `PAYMENT_NOT_EDITABLE` | 409 | `PATCH /payments/:id` not allowed; `details.reason` = `DELETED`, `CANCELLED`, `REFUNDED`, `LATER_MOVEMENTS`, `MULTIPLE_MOVEMENTS` (see 4.10) |
+| `ONLINE_PAYMENT_PENDING` | 409 | The payment is being paid through Payme / Click; top-up, refund, cancel, edit and delete wait until it ends or is released |
+| `ONLINE_PAYMENT_LOCKED` | 409 | Changing the money of, or deleting, a payment that received money online (refund it instead) |
+| `ONLINE_REFUND_AT_PROVIDER` | 409 | Refunding Payme money at the desk; it is refunded in the Payme Business cabinet and booked by the callback |
 | `TICKETS_IN_PROGRESS` | 409 | Changing services of a payment whose ticket was already called/visited, or deleting a payment with an `IN_PROGRESS` ticket; also from the ticket side of the same rule |
 | `CONTRACT_INACTIVE` | 400 | Organization contract not found, inactive or outside its start/end dates (checkout, payment edit, package contract payer) |
 | `NOT_IN_CONTRACT_LIST` | 409 | The contract has a client list and the patient is not on it (also for a patient created in the same checkout) |
 | `CONTRACT_HAS_PAYMENTS` | 409 | `DELETE /organization-contracts/:id` while payments or package contracts reference it (deactivate instead) |
 | `PATIENT_HAS_HISTORY` | 409 | `DELETE /patients/:id` for a patient with a payment (deleted ones included), ticket, visit or package contract |
+| `SLOT_TAKEN` | 409 | The time of an appointment is taken or is not a free slot of the doctor |
+| `APPOINTMENT_CLOSED` | 409 | The appointment has already arrived, was missed or cancelled |
 | `FILE_TOO_COMPLEX` | 400 | Uploaded table is too large or too heavy to read safely (more than 200 columns, 1 000 000 cells, over-long fields, memory/time limit of the parser, zip bomb) |
 | `PARSER_BUSY` | 503 | Too many table files are being read right now (2 in parallel, 4 waiting); retry shortly |
 | `UPDATE_AGENT_MISSING` | 409 | `POST /system/update` while the host update agent never published a status (not installed / dev machine) |
@@ -101,7 +107,7 @@ A table with more rows than allowed (patient import: 5 000; other lists: 20 000)
 
 ```ts
 type Role = 'SUPER_ADMIN' | 'STAFF' | 'DOCTOR' | 'KIOSK'   // account type; what STAFF/DOCTOR may do = permissions (docs/roles-permissions.md)
-type PermissionCode = string   // one of the 55 codes of GET /permissions/catalog
+type PermissionCode = string   // one of the 66 codes of GET /permissions/catalog
 type UserStatus = 'ACTIVE' | 'INACTIVE' | 'BLOCKED'
 type Gender = 'MALE' | 'FEMALE'
 type PaymentMethod = 'CASH' | 'CARD' | 'TRANSFER' | 'CONTRACT' // UI: NAQD / KARTA / O'TKAZMA / SHARTNOMA
@@ -112,7 +118,8 @@ type KioskRequestStatus = 'NEW' | 'IN_REVIEW' | 'PROCESSED' | 'CANCELLED'
 type VisitStatus = 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'
 type AuditAction = 'CREATE' | 'UPDATE' | 'DELETE' | 'LOGIN' | 'LOGOUT' | 'LOGIN_FAILED' | 'PASSWORD_CHANGE'
                  | 'PAYMENT' | 'REFUND' | 'CANCEL' | 'QUEUE_CALL' | 'QUEUE_STATUS' | 'PRICE_CHANGE' | 'EXPORT'
-                 | 'GRANT' | 'REVOKE' | 'DAY_CLOSE' | 'DAY_REOPEN' | 'IMPORT' | 'UPLOAD' | 'SYSTEM_UPDATE'
+                 | 'GRANT' | 'REVOKE' | 'DAY_CLOSE' | 'DAY_REOPEN' | 'IMPORT' | 'UPLOAD' | 'SYSTEM_UPDATE' | 'BOT_ACCESS'
+                 | 'VIEW' | 'SIGN'
 type GuaranteeLetterKind = 'TEMPLATE' | 'LETTER'
 type ReportPeriod = 'daily' | 'weekly' | 'monthly' | 'yearly'
 type ExportFormat = 'xlsx' | 'pdf'
@@ -297,13 +304,13 @@ interface QueueTicket {
   calledCount: number
   startedAt: string | null
   completedAt: string | null
+  appointmentAt: string | null   // booked time (see appointments.md)
   createdAt: string
 }
 
 interface Visit {
   id: string; queueTicketId: string; patientId: string; doctorId: string
-  status: VisitStatus; startedAt: string; endedAt: string | null
-  complaint: string | null; diagnosis: string | null; notes: string | null
+  status: VisitStatus; startedAt: string; endedAt: string | null   // texts: /medical-records
 }
 
 interface AuditLog {
@@ -365,10 +372,18 @@ Access column: who may call it — permission codes (any one of the listed is en
 | Method | Path | Roles | Body / Query | Returns |
 |---|---|---|---|---|
 | POST | `/auth/login` | public (rate limited 10/min/IP) | `{ login, password }` | `{ accessToken, expiresIn: number(sec), user: User }` + `Set-Cookie: shifoxona_rt` |
+| POST | `/auth/login/verify` | public (rate limited) | `{ challengeId, code }`: second step when `/auth/login` answered with a challenge instead of tokens; `code` is the app's 6 digits, a recovery code (`XXXX-XXXX-XXXX-XXXX`) or the Telegram code | same as login |
+| POST | `/auth/login/telegram` | public (rate limited) | `{ challengeId }`: a super admin with an app asks for a Telegram code instead (only when the challenge says `telegramAvailable`) | new challenge |
 | POST | `/auth/refresh` | public | cookie `shifoxona_rt` (legacy: `{ refreshToken }`) | same as login |
 | POST | `/auth/logout` | any | cookie `shifoxona_rt` | `{ ok: true }`, cookie cleared |
 | GET | `/auth/me` | any | – | `User` |
 | POST | `/auth/change-password` | any | `{ oldPassword, newPassword }` (min 8, letter+digit) | `{ ok: true }` — also revokes other refresh tokens |
+| GET | `/auth/two-factor` | any | – | own state: enabled, required, since, recovery codes left |
+| POST | `/auth/two-factor/start` | any staff | `{ password, code? }` (`code` when an app is already connected) | secret and `otpauth://` address for the QR, drawn in the browser |
+| POST | `/auth/two-factor/enable` | any staff | `{ code }`: first code of the new app; ends all other sessions | recovery codes (shown once) and new tokens |
+| POST | `/auth/two-factor/recovery-codes` | any staff | `{ password, code }`: replaces the old recovery codes | `{ recoveryCodes }` |
+| POST | `/auth/two-factor/disable` | any staff | `{ password, code }`; refused while the role must use it | `{ ok: true }` |
+| GET / PUT | `/two-factor/policy` | SUPER_ADMIN | `{ accountTypes, roleIds }`: who must use it (empty by default, never `KIOSK`) | policy with counts |
 
 ### 4.2 Profile — `/profile`
 
@@ -383,6 +398,7 @@ Access column: who may call it — permission codes (any one of the listed is en
 | POST | `/users` | STAFF_MANAGE | `CreateUserDto` = User profile fields + `login`, `password`, `role`, `status?`, `roleId?` (permission role, STAFF/DOCTOR; **super admin only**, otherwise 403), `doctor?: { specialty, roomNumber, workSchedule?, serviceIds?: string[] }` (required when role=DOCTOR). Creating a `SUPER_ADMIN` needs a super admin | `User` |
 | PATCH | `/users/:id` | STAFF_MANAGE | partial of profile fields + `role?`, `status?`, `roleId?` (super admin only) (no password). Only a super admin edits `SUPER_ADMIN` accounts; the last active super admin cannot be demoted/deactivated (409) | `User` |
 | POST | `/users/:id/reset-password` | SUPER_ADMIN | `{ newPassword }` → sets `mustChangePassword=true`, revokes tokens | `{ ok: true }` |
+| POST | `/users/:id/two-factor/reset` | SUPER_ADMIN | disconnects the person's app and recovery codes and ends their sessions; not for oneself | `{ ok: true }` |
 | DELETE | `/users/:id` | STAFF_MANAGE | soft-deactivate (status=INACTIVE, revokes tokens). Cannot delete self. | `{ ok: true }` |
 | GET | `/users/:id/login-history` | STAFF_VIEW | list params | `LoginHistory[]` — 404 for a super admin account when the caller is not a super admin |
 
@@ -427,7 +443,7 @@ Users have `branchId` (null = head office); create and update accept it. Only a 
 
 | GET | `/patients` | PATIENTS_VIEW | list + `gender?`, `ageFrom?`, `ageTo?`, `dateFrom?`, `dateTo?` (createdAt). `search` matches name / phone / patientCode / passport / organization-contract number or organization name | `Patient[]` (each with `orgContracts`) |
 | GET | `/patients/:id` | PATIENTS_VIEW or DOCTOR (own queue) | | `Patient` |
-| GET | `/patients/:id/history` | PATIENTS_VIEW or DOCTOR (own queue) | | `{ payments: Payment[], tickets: QueueTicket[], visits: Visit[] }` — `payments` is empty without PAYMENTS_VIEW and limited to the caller's payment departments |
+| GET | `/patients/:id/history` | PATIENTS_VIEW or DOCTOR (own queue) | | `{ payments: Payment[], tickets: QueueTicket[], visits: Visit[] }` — visits without texts; `payments` is empty without PAYMENTS_VIEW and limited to the caller's payment departments |
 | GET | `/patients/check-duplicates` | PATIENTS_VIEW | `phone?`, `firstName?`, `lastName?`, `birthDate?`, `passport?` | `Patient[]` |
 | POST | `/patients` | PATIENTS_CREATE | Patient fields (firstName, lastName required; phone required; `regionId?`, `districtId?` from `/geo/regions`) | `Patient` |
 | PATCH | `/patients/:id` | PATIENTS_NAME_EDIT | partial | `Patient` |
@@ -469,6 +485,7 @@ Columns are detected by header (Uzbek/Russian/English names): last name, first n
 interface CheckoutDto {
   idempotencyKey: string          // uuid generated by client per checkout attempt → duplicate payment protection
   kioskRequestId?: string         // marks request PROCESSED
+  appointmentId?: string          // today's appointment: becomes ARRIVED, its ticket gets appointmentAt (not with paymentDate)
   patientId?: string              // existing patient, OR
   patient?: CreatePatientDto      // new patient (one of patientId/patient required)
   items: { serviceId: string; doctorId: string }[]   // 1..20
@@ -511,6 +528,11 @@ After commit: WS `queue:updated` and `kiosk:processed`.
 | DELETE | `/payments/:id` | PAYMENTS_DELETE | `{ reason }` (3..500) — soft delete | `{ ok: true }` |
 | GET | `/payments/:id/receipt` | PAYMENTS_VIEW | | `Receipt` |
 | GET | `/payments/:id/receipt/pdf` | PAYMENTS_VIEW | `lang=uz|uz-cyrl|ru|en|tr` (default: `Accept-Language` → uz) | `application/pdf` (80mm thermal layout) |
+| GET | `/payments/:id/online` | PAYMENTS_VIEW | | `OnlinePaymentView` — providers switched on, why it cannot be paid online (`blocked`), attempts |
+| POST | `/payments/:id/online/links` | PAYMENTS_CREATE | – | `OnlineLink[]` — Payme / Click link and QR for the amount left; `409 ONLINE_PAYMENTS_OFF` / `ONLINE_NOT_PAYABLE` |
+| POST | `/payments/:id/online/:onlineId/release` | PAYMENTS_CREATE | – | `OnlinePaymentView` — gives up an unfinished attempt; `409 ONLINE_ALREADY_FINISHED` |
+
+Provider callbacks (public, authenticated by the provider's own key or signature, provider reply format): `POST /pay/payme`, `POST /pay/click/prepare`, `POST /pay/click/complete`. See [online-payments.md](online-payments.md).
 
 **Edit — `PATCH /payments/:id`.** Corrects a payment of the same day, with a mandatory reason; the old values stay in the audit log and `editedAt/editedBy/editReason` are set on the payment.
 
@@ -536,7 +558,7 @@ Rules (violations → `409 PAYMENT_NOT_EDITABLE` with `details.reason`): not del
 | GET | `/queues/:id` | APPOINTMENTS_VIEW or APPOINTMENTS_MANAGE or DOCTOR (own) | | `QueueTicket` |
 | POST | `/queues/:id/call` | APPOINTMENTS_MANAGE or DOCTOR (own) | – WAITING/SKIPPED/CALLED(re-call) → CALLED; sets calledAt, calledCount++, roomNumber from doctor | `QueueTicket` ; WS `queue:called` |
 | POST | `/queues/:id/start` | DOCTOR (own ticket) or SUPER_ADMIN — not APPOINTMENTS_MANAGE | CALLED → IN_PROGRESS; creates `Visit` | `QueueTicket` |
-| POST | `/queues/:id/complete` | DOCTOR (own ticket) or SUPER_ADMIN — not APPOINTMENTS_MANAGE | IN_PROGRESS → COMPLETED; body `{ complaint?, diagnosis?, notes? }` closes Visit | `QueueTicket` |
+| POST | `/queues/:id/complete` | DOCTOR (own ticket) or SUPER_ADMIN — not APPOINTMENTS_MANAGE | IN_PROGRESS → COMPLETED; body `{ complaint?, diagnosis?, notes? }` (older clients; the cabinet writes a visit note, see 4.20j) closes Visit | `QueueTicket` |
 | POST | `/queues/:id/skip` | APPOINTMENTS_MANAGE or DOCTOR (own) | WAITING/CALLED → SKIPPED (patient did not come) | `QueueTicket` |
 | POST | `/queues/:id/requeue` | APPOINTMENTS_MANAGE or DOCTOR (own) | SKIPPED → WAITING | `QueueTicket` |
 | POST | `/queues/:id/cancel` | APPOINTMENTS_MANAGE | `{ reason? }` any non-final → CANCELLED | `QueueTicket` |
@@ -655,7 +677,7 @@ Audit module `roles` (`CREATE`/`UPDATE`/`DELETE`).
 
 | Method | Path | Access | Body / Query | Returns |
 |---|---|---|---|---|
-| GET | `/permissions/catalog` | any | – | `{ section, code, labelUz, labelRu }[]` — the 55 codes in catalog order; sections: `cashDesk, reports, dayClose, patients, reception, servicesDoctors, staff, contracts, guaranteeLetters, labResults, reagents, equipment, control, system, website` |
+| GET | `/permissions/catalog` | any | – | `{ section, code, labelUz, labelRu }[]` — the 66 codes in catalog order; sections: `cashDesk, reports, dayClose, patients, medicalRecords, reception, servicesDoctors, staff, contracts, guaranteeLetters, system, labResults, reagents, equipment, control, hygieneTraining, website` |
 | GET | `/permissions/users` | super admin or any user with a grantable code — from a `can_grant` grant or from their role (else 403) | list params (`search` by login / name) | `PermissionUserRow[]` paginated — only `STAFF` and `DOCTOR` accounts |
 | PUT | `/permissions/users/:userId` | same | `{ permission, enabled, canGrant? }` | `PermissionUserRow` |
 | GET | `/permissions/roles` | same | – | `{ id, name, description, permissions, grantable }[]` — roles the caller may assign: super admin all; a delegate the roles whose codes are all in its `grantable` and whose `grantable` is empty |
@@ -830,6 +852,7 @@ Audit `UPLOAD` / `DELETE` (module `lab-results`). After the upload commits, the 
 | Method | Path | Access | Returns |
 |---|---|---|---|
 | GET | `/telegram-bot/status` | SUPER_ADMIN | `{ enabled, running, username }` — `enabled`: `TELEGRAM_BOT_TOKEN` is set; `running`: connected to Telegram |
+| GET | `/sms/status` | SUPER_ADMIN | `{ state: OFF/TEST/ON, sent, delivered, failed, queued, lastError }`: messages of the last 7 days, see [sms.md](sms.md) |
 
 The bot itself talks to Telegram by long polling (no inbound endpoint). Patients: `/start` → language (uz / ru) → the bot asks for *last name + first name + birth year* (when `telegramSearchEnabled` is on — the main way): exact match, Latin / Cyrillic, two namesakes → asks for the patronymic; the patients found stay openable for 30 minutes. A result opens only when the patient's phone number in the clinic is the chat's own number shared through Telegram; a typed phone number is rejected. "Share my number" (only their **own** contact is accepted) → results of every patient registered with that phone, new ones pushed as they are uploaded. Typed searches are limited to 5 per 10 minutes and 20 per day per Telegram user; every such access written to the audit log as `BOT_ACCESS` (module `telegram-bot`).
 
@@ -896,6 +919,177 @@ Results of site samples. See [test-protocols.md](test-protocols.md).
 
 `PATCH /lab-samples/:id/status` answers `409 SAMPLE_HAS_PROTOCOL` when a protocol already decides the sample's status.
 
+### 4.20f Bacteriology — `/lab-microbiology`, `/lab-reports`
+
+See [microbiology.md](microbiology.md).
+
+| Method | Path | Access | Body / Query | Returns |
+|---|---|---|---|---|
+| GET | `/lab-microbiology` | DOCTOR, LAB_TESTS_MANAGE, LAB_REPORTS_ENTER or LAB_REPORTS_APPROVE | – | `{ organisms: { id, name, isActive, antibioticIds }[], antibiotics: { id, name, isActive }[] }` |
+| POST / PUT | `/lab-microbiology/organisms`, `/organisms/:id` | LAB_TESTS_MANAGE | `{ name, isActive?, antibioticIds? }` (left out = unchanged) | the whole catalog; `409 NAME_TAKEN` |
+| POST / PUT | `/lab-microbiology/antibiotics`, `/antibiotics/:id` | LAB_TESTS_MANAGE | `{ name, isActive? }` | the whole catalog; `409 NAME_TAKEN` |
+| PUT | `/lab-reports/:id` | as before | also `sensitivityStandard?`, `isolates?: 0..10 of { organismId, quantity?, note?, sensitivities: { antibioticId, zoneMm?, mic?, category?: S, I or R }[] }` (replaces the list) | `LabReportView` with `isolates`, `isPreliminary`, `preliminaries` |
+| POST | `/lab-reports/:id/submit` | as before | `{ preliminary? }` | `400 REPORT_EMPTY`, `SENSITIVITY_INCOMPLETE` |
+| POST | `/lab-reports/:id/approve` | LAB_REPORTS_APPROVE | – | a preliminary result is stored and the report is a draft again; nothing goes to the patient |
+| GET | `/lab-reports/:id/preliminaries/:preliminaryId/pdf` | as the report | – | the PDF as issued; `409 RESULT_UNPAID` |
+
+### 4.20g Hygiene training — `/hygiene-training`
+
+See [hygiene-training.md](hygiene-training.md). Reading needs HYGIENE_TRAINING_MANAGE or HYGIENE_TRAINING_APPROVE.
+
+| Method | Path | Access | Body / Query | Returns |
+|---|---|---|---|---|
+| GET | `/hygiene-training/programs` | either | – | `Program[]` |
+| POST / PUT | `/hygiene-training/programs`, `/programs/:id` | HYGIENE_TRAINING_APPROVE | `{ name, audience?, hours?, passPercent?: 1..100, validityMonths?, certificateTitle?, certificateText?, isActive? }` | `Program`; `409 NAME_TAKEN` |
+| GET | `/hygiene-training/organizations` | either | – | contracts valid today |
+| GET | `/hygiene-training/groups` | either | list + `status?`, `dateFrom?`, `dateTo?` (first day), `search?` | `GroupListItem[]` |
+| GET | `/hygiene-training/groups/:id` | either | – | `GroupView` with `participants` |
+| POST / PUT | `/hygiene-training/groups`, `/groups/:id` | HYGIENE_TRAINING_MANAGE | `{ programId (POST only), contractId?, organization?, trainerName, startsOn, endsOn, note?, participants: 0..200 of { fullName, birthDate?, job?, attended?, correct?, total?, passed? } }` (replaces the list) | `GroupView`; `400 TRAINING_SCORE` |
+| POST | `/hygiene-training/groups/:id/submit` | HYGIENE_TRAINING_MANAGE | – | `400 TRAINING_INCOMPLETE`, `TRAINING_NOT_FINISHED` |
+| POST | `/hygiene-training/groups/:id/return`, `/approve` | HYGIENE_TRAINING_APPROVE | `{ reason }` for return | `403 SAME_PERSON`, `409 CERTIFICATE_FORM_MISSING` |
+| DELETE | `/hygiene-training/groups/:id` | HYGIENE_TRAINING_MANAGE | – | drafts only |
+| GET | `/hygiene-training/groups/:id/certificates[/:participantId]` | either | – | PDF, one A5 page each |
+| GET | `/hygiene-training/certificates` | either | list + `state?` (VALID, EXPIRING, EXPIRED, REVOKED), `search?` | `Certificate[]` |
+| POST | `/hygiene-training/certificates/:participantId/revoke` | HYGIENE_TRAINING_APPROVE | `{ reason }` | `GroupView` |
+
+### 4.20h Appointments — `/appointments`
+
+See [appointments.md](appointments.md).
+
+| Method | Path | Access | Body / Query | Returns |
+|---|---|---|---|---|
+| GET | `/appointments` | APPOINTMENTS_VIEW, APPOINTMENTS_MANAGE or DOCTOR (own) | list + `dateFrom?`, `dateTo?`, `doctorId?`, `status?` (comma separated: BOOKED, ARRIVED, NO_SHOW, CANCELLED); by time | `Appointment[]` |
+| GET | `/appointments/doctors` | APPOINTMENTS_VIEW or _MANAGE | – | doctors open for booking with their services |
+| GET | `/appointments/slots` | APPOINTMENTS_MANAGE | `doctorId`, `date`, `serviceId?`, `exceptId?` (the appointment being moved) | `{ day, hours: { start, end } or null, lengthMinutes, slots: { time, startsAt }[] }` |
+| GET | `/appointments/:id` | APPOINTMENTS_VIEW or _MANAGE | – | `Appointment` |
+| POST | `/appointments` | APPOINTMENTS_MANAGE | `{ doctorId, startsAt, serviceId?, note?, patientId? or contactName + contactPhone }` | `Appointment`; `409 SLOT_TAKEN` |
+| PATCH | `/appointments/:id` | APPOINTMENTS_MANAGE | `{ doctorId, startsAt, serviceId?, note? }` (left out = cleared) | `409 SLOT_TAKEN`, `APPOINTMENT_CLOSED` |
+| POST | `/appointments/:id/cancel`, `/no-show` | APPOINTMENTS_MANAGE | `{ reason? }` / – | `409 APPOINTMENT_CLOSED` |
+| GET / PUT | `/appointments/settings/:doctorId` | DOCTORS_MANAGE | `{ enabled, online, slotMinutes, breakStart?, breakEnd?, horizonDays }` | `{ settings, exceptions }` |
+| PUT | `/appointments/settings/:doctorId/days` | DOCTORS_MANAGE | `{ day, startTime?, endTime?, note? }`, no hours = day off | also `affected`: bookings that no longer fit |
+| DELETE | `/appointments/settings/:doctorId/days/:day` | DOCTORS_MANAGE | – | `{ settings, exceptions }` |
+
+### 4.20i Laboratory registers — `/lab-findings`, `/lab-journals`
+
+See [lab-registers.md](lab-registers.md).
+
+| Method | Path | Permission | Request | Response |
+|---|---|---|---|---|
+| GET | `/lab-findings` | LAB_FINDINGS_MANAGE | list + `state?` (OPEN, NOTIFIED, NOT_REQUIRED, WITHDRAWN), `dateFrom?`, `dateTo?` (found), `search?` | `Finding[]` with `notifications` |
+| GET | `/lab-findings/export` | LAB_FINDINGS_MANAGE | same filters | Excel, audit-logged; `400 PERIOD_TOO_LONG` above 5000 rows |
+| POST | `/lab-findings/:id/notifications` | LAB_FINDINGS_MANAGE | `{ recipient, notifiedAt, channel?, reference?, note? }` | `Finding` |
+| DELETE | `/lab-findings/:id/notifications/:notificationId` | LAB_FINDINGS_MANAGE | – | `Finding` |
+| PUT / DELETE | `/lab-findings/:id/not-required` | LAB_FINDINGS_MANAGE | `{ reason }` for PUT | `Finding`; `409 FINDING_WITHDRAWN` |
+| GET | `/lab-journals` | LAB_JOURNALS_VIEW | – | `Journal[]` |
+| POST / PUT | `/lab-journals`, `/lab-journals/:id` | LAB_TESTS_MANAGE | `{ name, source: ALL/PATIENT/SITE, serviceIds, columns: 1..30 of { key, title }, isActive? }` | `Journal`; `409 NAME_TAKEN` |
+| GET | `/lab-journals/:id/rows` | LAB_JOURNALS_VIEW | list + `dateFrom?`, `dateTo?` (received, default this month, at most a year) | `string[][]`, cells in column order |
+| GET | `/lab-journals/:id/export` | LAB_JOURNALS_VIEW | same period | Excel, audit-logged; `400 PERIOD_TOO_LONG` |
+| GET | `/lab-journals/statistics[/export]` | LAB_JOURNALS_VIEW | `year?` | approved results by month; Excel |
+
+`PATCH /lab-tests/:id` also takes `positiveAnswers` and `PUT /lab-microbiology/organisms/:id` takes `isReportable`.
+
+### 4.20j Medical records — `/medical-records`
+
+See [medical-records.md](medical-records.md). `Note` = `{ version, complaint?, anamnesis?, findings?, diagnosis?, diagnosisCode?, recommendations? }`.
+
+| Method | Path | Permission | Request | Response |
+|---|---|---|---|---|
+| GET | `/medical-records/patients/:patientId` | DOCTOR (own queue), MEDICAL_RECORDS_VIEW or _VIEW_ALL | – | `RecordEntry[]`, newest first; `readable: false` = other department, no text. Audit `VIEW` |
+| GET | `/medical-records/visits/:visitId/summary` | as above, own department or _VIEW_ALL | – | PDF of a signed note; `409` for a draft. Audit `EXPORT` |
+| GET | `/medical-records/templates` | DOCTOR or MEDICAL_TEMPLATES_MANAGE | `forNote?=true` (only those offered in the editor) | `NoteTemplate[]` |
+| POST / PUT / DELETE | `/medical-records/templates`, `/medical-records/templates/:id` | MEDICAL_TEMPLATES_MANAGE | `{ name, departmentId?, ...texts of the note }` | `NoteTemplate` |
+| GET | `/medical-records/drafts` | DOCTOR | – | own unsigned notes |
+| GET | `/medical-records/tickets/:ticketId/note` | DOCTOR (own visit) | – | `MedicalNote` or `null` |
+| PUT | `/medical-records/tickets/:ticketId/note` | DOCTOR (own visit) | `Note`, `version` 0 for a new one | `MedicalNote`; `409 NOTE_CHANGED`, `409 NOTE_SIGNED` |
+| POST | `/medical-records/tickets/:ticketId/note/sign` | DOCTOR (own visit) | `Note` | saved and signed; same errors |
+| POST | `/medical-records/notes/:id/addenda` | DOCTOR (author or doctor of the visit) | `{ text }` | `MedicalNote` with `addenda` |
+
+### 4.20k ELISA and PCR runs — `/lab-runs`
+
+See [lab-runs.md](lab-runs.md).
+
+| Method | Path | Permission | Request | Response |
+|---|---|---|---|---|
+| GET | `/lab-runs/assays` | LAB_REPORTS_ENTER, LAB_REPORTS_APPROVE or LAB_TESTS_MANAGE | – | `Assay[]` with `rules` and kit `lots` in stock |
+| POST / PUT | `/lab-runs/assays`, `/lab-runs/assays/:id` | LAB_TESTS_MANAGE | `{ name, testId, method: ELISA/PCR, controls: 1..10, positiveAnswer, negativeAnswer, greyAnswer?, cutoffControl?, cutoffFactor?, cutoffConstant?, positiveWhen?, greyFrom?, greyTo?, ctPositive?, ctGrey?, internalControlMax?, reagentId?, instruction?, isActive? }` | `400 ASSAY_RULES`, `400 REPORT_VALUE`, `409 NAME_TAKEN` |
+| GET | `/lab-runs/options` | as assays | – | `{ tests, reagents, equipment }` to choose from |
+| GET | `/lab-runs/samples` | LAB_REPORTS_ENTER or LAB_REPORTS_APPROVE | `assayId`, `barcode?` | samples waiting for the assay, or the one with the barcode |
+| GET | `/lab-runs`, `/lab-runs/:id` | LAB_REPORTS_ENTER or LAB_REPORTS_APPROVE | list + `status?` (DRAFT, COMPLETED, CANCELLED), `assayId?`, `dateFrom?`, `dateTo?`, `search?` | `RunListItem[]`, `Run` with `wells` |
+| POST / PUT | `/lab-runs`, `/lab-runs/:id` | LAB_REPORTS_ENTER | `{ assayId (POST), day, kitLot?, kitExpiresOn?, equipmentId?, note?, wells: { position, controlCode or sampleId, value?, noSignal?, internalControl? }[] }` (the whole plate) | `Run`, read again; `409 RUN_STATUS` |
+| POST | `/lab-runs/:id/complete` | LAB_REPORTS_ENTER | – | `Run`; `400 RUN_INCOMPLETE` |
+| POST | `/lab-runs/:id/cancel` | LAB_REPORTS_APPROVE | `{ reason }` | `Run`; `409 RUN_RESULTS_CLOSED` |
+| DELETE | `/lab-runs/:id` | LAB_REPORTS_ENTER | – | drafts only |
+| GET | `/lab-runs/:id/export` | LAB_REPORTS_ENTER or LAB_REPORTS_APPROVE | – | Excel, audit-logged |
+
+`GET /lab-reports/:id` also returns `runs`: the runs its answers came from.
+
+### 4.20l Critical results — `/lab-critical-alerts`
+
+See [lab-critical.md](lab-critical.md). A doctor sees and acknowledges those of their own queue.
+
+| Method | Path | Permission | Request | Response |
+|---|---|---|---|---|
+| GET | `/lab-critical-alerts` | DOCTOR, LAB_CRITICAL_ACKNOWLEDGE, LAB_REPORTS_ENTER or LAB_REPORTS_APPROVE | list + `state?` (OPEN, ACKNOWLEDGED, WITHDRAWN), `dateFrom?`, `dateTo?` (raised), `search?` | `CriticalAlert[]` with `items` and `events` |
+| GET | `/lab-critical-alerts/open-count` | same | – | `{ count }` |
+| GET | `/lab-critical-alerts/export` | same | same filters | Excel, audit-logged; `400 PERIOD_TOO_LONG` |
+| POST | `/lab-critical-alerts/:id/informed` | same | `{ recipient, notifiedAt, channel?, note? }` | `CriticalAlert` |
+| POST | `/lab-critical-alerts/:id/acknowledge` | DOCTOR or LAB_CRITICAL_ACKNOWLEDGE | `{ note? }` | `CriticalAlert`; `403 SAME_PERSON`, `409 CRITICAL_WITHDRAWN` |
+
+`GET /lab-reports/:id` also returns `critical`: the alert of that result, or `null`.
+
+### 4.20m Comparison with the previous result
+
+See [lab-delta.md](lab-delta.md). `POST` / `PATCH /lab-tests` also take `deltaPercent?`, `deltaAbsolute?`, `deltaDays?`, `deltaAnswer?`. In `GET /lab-reports/:id` each value has `previous`: `{ reportId, date, valueNumeric, valueText, unit, limits: { percent, absolute, answer } or null }` or `null`.
+
+### 4.20n Temperature log — `/temperature-log`
+
+See [lab-temperature.md](lab-temperature.md). Reading needs TEMPERATURE_ENTER, EQUIPMENT_VIEW or EQUIPMENT_MANAGE.
+
+| Method | Path | Permission | Request | Response |
+|---|---|---|---|---|
+| GET | `/temperature-log` | view | `day?` (today) | `{ day, today, points: (Point & { slots })[] }` |
+| GET | `/temperature-log/problems` | view | `month` YYYY-MM | slots in state OUT, MISSED or NOT_MEASURED, each with `point` |
+| GET | `/temperature-log/export` | view | `month` | Excel, a sheet per point, audit-logged |
+| GET | `/temperature-log/points` | view | – | `Point[]`, closed ones too |
+| POST / PUT | `/temperature-log/points`, `/temperature-log/points/:id` | EQUIPMENT_MANAGE | `{ equipmentId, name?, low?, high?, shifts: { name, until }[], weekdays: 1..7[], isActive? }` | `Point` |
+| GET | `/temperature-log/points/:id/month`, `…/export` | view | `month` | `{ point, limits, days, totals }`, Excel |
+| POST | `/temperature-log/points/:id/readings` | TEMPERATURE_ENTER | `{ day, shift, value?, note?, action? }`; `note` is required without a value | `Slot`; `409 READING_EXISTS` |
+| PUT | `/temperature-log/readings/:id` | TEMPERATURE_ENTER | `{ value?, note?, action?, reason }` | `Slot` |
+| PUT | `/temperature-log/readings/:id/action` | TEMPERATURE_ENTER or EQUIPMENT_MANAGE | `{ action }` | `Slot` |
+
+### 4.20o Disposal log — `/lab-disposals`
+
+See [lab-disposals.md](lab-disposals.md). Reading needs LAB_DISPOSALS_ENTER, SAMPLES_VIEW or SAMPLES_MANAGE.
+
+| Method | Path | Permission | Request | Response |
+|---|---|---|---|---|
+| GET | `/lab-disposals` | view | list + `state?` (WAITING, DONE, CANCELLED), `dateFrom?`, `dateTo?`, `search?` | `Disposal[]` with `items` |
+| GET | `/lab-disposals/export` | view | same filters | Excel, audit-logged; `400 PERIOD_TOO_LONG` |
+| GET | `/lab-disposals/candidates` | LAB_DISPOSALS_ENTER | `olderThanDays?`, `search?` | finished samples not in the log, oldest first, at most 300 |
+| GET | `/lab-disposals/options` | LAB_DISPOSALS_ENTER | – | `{ methods, equipment, needsConfirmation }` |
+| POST | `/lab-disposals` | LAB_DISPOSALS_ENTER | `{ disposedAt, method, conditions?, equipmentId?, performedBy?, note?, items: { kind: SAMPLE, CULTURE or OTHER, sampleId?, name?, quantity? }[] }` | `Disposal`; `409 SAMPLE_STATUS`, `409 SAMPLE_DISPOSED` |
+| POST | `/lab-disposals/:id/confirm` | LAB_DISPOSALS_ENTER | – | `Disposal`; `403 SAME_PERSON`, `409 DISPOSAL_STATE` |
+| POST | `/lab-disposals/:id/cancel` | LAB_DISPOSALS_ENTER | `{ reason }` | `Disposal`; `409 DISPOSAL_STATE` |
+
+A sample (`/lab-samples`) also returns `disposal`: `{ id, number, disposedAt }` or `null`.
+
+### 4.20p Samples sent to another laboratory — `/lab-referrals`
+
+See [lab-referrals.md](lab-referrals.md). Reading needs LAB_REFERRALS_MANAGE, SAMPLES_VIEW or SAMPLES_MANAGE.
+
+| Method | Path | Permission | Request | Response |
+|---|---|---|---|---|
+| GET | `/lab-referrals` | view | list + `state?` (SENT, OVERDUE, RECEIVED, CANCELLED), `dateFrom?`, `dateTo?` (sent), `search?` | `Referral[]`, awaited ones first by due day |
+| GET | `/lab-referrals/summary` | view | – | `{ sent, overdue }` |
+| GET | `/lab-referrals/export` | view | same filters | Excel, audit-logged; `400 PERIOD_TOO_LONG` |
+| GET | `/lab-referrals/samples`, `/lab-referrals/options` | LAB_REFERRALS_MANAGE | `search?` | samples that can be sent; `{ destinations, tests }` |
+| POST | `/lab-referrals` | LAB_REFERRALS_MANAGE | `{ sampleIds, destination, testIds, request?, sentAt, dueOn, carriedBy?, doneHere? }` | `Referral[]`, one per sample; without `doneHere` a deducted day is re-counted; `409 SAMPLE_STATUS`, `SAMPLE_DISPOSED`, `ALREADY_SENT` |
+| POST | `/lab-referrals/:id/receive` | LAB_REFERRALS_MANAGE | `{ receivedAt, documentNumber?, documentDate?, sampleReturned?, note? }` | `Referral`; `409 RESULT_APPROVED` |
+| PATCH | `/lab-referrals/:id/due` | LAB_REFERRALS_MANAGE | `{ dueOn }` | `Referral`; `409 REFERRAL_STATE` |
+| POST | `/lab-referrals/:id/cancel` | LAB_REFERRALS_MANAGE | `{ reason }` | `Referral`; `409 REFERRAL_STATE` |
+
+`GET /lab-reports/:id` and `GET /test-protocols/:id` also return `external`: the tests sent to another laboratory, with `receivedAt: null` while the answer is awaited.
+
 ### 4.21 System update — `/system` (`SYSTEM_UPDATE`)
 
 The backend does not update itself: it reads the status files published by the host agent `deploy/auto-update.sh` (read-only folder `UPDATE_STATE_DIR`) and writes an "update now" request into `UPDATE_REQUEST_DIR` (see [deployment.md](deployment.md)).
@@ -938,6 +1132,7 @@ Server → client events:
 | `kiosk:new` | `perm:APPOINTMENTS_VIEW` | `{ id, number, fullName, totalAmount, servicesCount }` |
 | `kiosk:updated` | `perm:APPOINTMENTS_VIEW` | `{ id, status }` |
 | `payment:updated` | `perm:PAYMENTS_VIEW` | `{ id, status }` |
+| `lab:critical` | `perm:LAB_CRITICAL_ACKNOWLEDGE`, `doctor:<id>` of the visit | `{ id, raised }` — clients refetch; `raised` = a new critical value |
 
 Multi-instance: Socket.IO Redis adapter (`REDIS_HOST`) so events reach clients on every backend replica.
 

@@ -82,9 +82,15 @@ export class UpdateSettingsDto {
   @ApiPropertyOptional({ description: 'Patient bot asks for a rating after a result' }) @IsOptional() @IsBoolean() feedbackEnabled?: boolean;
   @ApiPropertyOptional({ description: 'Lab results only after the visit is paid' }) @IsOptional() @IsBoolean() resultsRequirePayment?: boolean;
   @ApiPropertyOptional({ description: 'Instant Telegram alerts on refunds, cancels, deletes, price cuts, result revokes' }) @IsOptional() @IsBoolean() suspiciousActionAlerts?: boolean;
+  @ApiPropertyOptional({ description: 'Critical lab results also go to the staff Telegram chat (visit number and a link only)' }) @IsOptional() @IsBoolean() criticalResultTelegram?: boolean;
+  @ApiPropertyOptional({ description: 'Disposal of samples needs a second person' }) @IsOptional() @IsBoolean() disposalNeedsConfirmation?: boolean;
   @ApiPropertyOptional({ description: 'Analyzer runs per day tolerated above registered tests' }) @IsOptional() @IsInt() @Min(0) @Max(1000) analyzerGapTolerance?: number;
   @ApiPropertyOptional({ description: 'Inventory shortage (percent of stock) that alerts' }) @IsOptional() @IsNumber() @Min(0) @Max(100) inventoryGapAlertPercent?: number;
   @ApiPropertyOptional({ description: 'Two-person reagent control (counts and write-offs)' }) @IsOptional() @IsBoolean() reagentTwoPersonControl?: boolean;
+  @ApiPropertyOptional({ description: 'SMS when a result is ready' }) @IsOptional() @IsBoolean() smsResultReady?: boolean;
+  @ApiPropertyOptional({ description: 'Text of that SMS: {clinic}, {phone}' }) @IsOptional() @IsString() @MaxLength(300) smsResultText?: string;
+  @ApiPropertyOptional({ description: 'SMS a day before a booked visit' }) @IsOptional() @IsBoolean() smsAppointmentReminder?: boolean;
+  @ApiPropertyOptional({ description: 'Text of that SMS: {clinic}, {phone}, {date}, {time}' }) @IsOptional() @IsString() @MaxLength(300) smsReminderText?: string;
   @ApiPropertyOptional({ description: 'Accreditation certificate of the laboratory, printed on test protocols' }) @IsOptional() @IsString() @MaxLength(200) labAccreditation?: string;
   @ApiPropertyOptional({ type: ClinicRequisitesDto }) @IsOptional() @ValidateNested() @Type(() => ClinicRequisitesDto) requisites?: ClinicRequisitesDto;
 }

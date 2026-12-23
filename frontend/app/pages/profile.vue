@@ -98,11 +98,14 @@ async function save() {
             </div>
           </UForm>
         </UCard>
-        <UCard v-else-if="tab === 'security'" class="max-w-xl">
-          <h3 class="mb-1 font-semibold text-highlighted">{{ t('password.title') }}</h3>
-          <p class="mb-5 text-sm text-muted">{{ t('password.hint') }}</p>
-          <PasswordChangeForm />
-        </UCard>
+        <div v-else-if="tab === 'security'" class="space-y-6">
+          <UCard class="max-w-xl">
+            <h3 class="mb-1 font-semibold text-highlighted">{{ t('password.title') }}</h3>
+            <p class="mb-5 text-sm text-muted">{{ t('password.hint') }}</p>
+            <PasswordChangeForm />
+          </UCard>
+          <TwoFactorCard />
+        </div>
         <LoginHistoryTable v-else path="/profile/login-history" />
       </div>
     </div>

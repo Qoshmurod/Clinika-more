@@ -4,6 +4,7 @@ import { VisitStatus } from '../../common/constants/enums';
 import { QueueTicket } from '../queues/entities/queue-ticket.entity';
 import { Visit } from './entities/visit.entity';
 
+/** Texts sent with POST /queues/:id/complete; the doctor's cabinet writes a medical note instead. */
 export interface VisitNotes {
   complaint?: string | null;
   diagnosis?: string | null;
@@ -17,6 +18,8 @@ export class VisitsService {
     const repo = manager.getRepository(Visit);
     const existing = await repo.findOne({ where: { queueTicketId: ticket.id } });
     if (existing) {
+      // A cancelled ticket may come back to another doctor.
+      existing.doctorId = doctorId;
       existing.status = VisitStatus.IN_PROGRESS;
       existing.startedAt = new Date();
       existing.endedAt = null;
@@ -33,9 +36,10 @@ export class VisitsService {
       {
         status: VisitStatus.COMPLETED,
         endedAt: new Date(),
-        complaint: notes.complaint ?? null,
-        diagnosis: notes.diagnosis ?? null,
-        notes: notes.notes ?? null,
+        // Left out = kept: text of an earlier completion is never erased.
+        complaint: notes.complaint,
+        diagnosis: notes.diagnosis,
+        notes: notes.notes,
       },
     );
   }

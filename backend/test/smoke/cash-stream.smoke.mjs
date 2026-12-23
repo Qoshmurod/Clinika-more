@@ -373,6 +373,7 @@ const task11 = [
     ctx.unselected = unselected.payment;
     const unpaid = await checkout(ctx.reg, { picks: [b], method: 'CASH', paidAmount: 0, label: 'unpaid' });
     ctx.unpaid = unpaid.payment;
+    const byCard = await checkout(ctx.reg, { picks: [a], method: 'CARD', label: 'card only' });
 
     const view = await dayView();
     expect(view.closure === null && Array.isArray(view.recent), 'open day', view.closure);
@@ -412,8 +413,9 @@ const task11 = [
     }
     expectStatus(await ctx.reg.post('/day-close', { date: ctx.today, items: ctx.lines }), 403, 'registrar close');
   }],
-  ['close today with a mixed CASH+CARD payment → by_method matches lines', async () => {
+  ['close today: only the cash of a mixed CASH+CARD payment is confirmed', async () => {
     expectStatus(await ctx.mgr.post('/day-close', { date: ctx.today, items: [{ paymentId: ctx.mixed.id, method: 'CASH', amount: ctx.mixed.cash + 1 }] }), 400, 'over the day net');
+    expectStatus(await ctx.mgr.post('/day-close', { date: ctx.today, items: [{ paymentId: ctx.mixed.id, method: 'CARD', amount: ctx.mixed.card }] }), 400, 'a card line');
     const res = expectStatus(await ctx.mgr.post('/day-close', { date: ctx.today, items: ctx.lines, note: 'Smoke: kassa' }), 201, 'close');
     const c = res.data;
     const cash = round(ctx.mixed.cash + ctx.single.totalAmount);

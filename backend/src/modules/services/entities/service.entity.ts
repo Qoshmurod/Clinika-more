@@ -50,6 +50,14 @@ export class MedicalService {
   @Column({ type: 'varchar', length: 10, default: 'DONA' })
   unit: string;
 
+  /** MXIK (IKPU) product code from tasnif.soliq.uz, printed on fiscal receipts. */
+  @Column({ type: 'varchar', length: 17, nullable: true })
+  fiscalCode: string | null;
+
+  /** Package code of the unit, chosen together with the MXIK code. */
+  @Column({ type: 'varchar', length: 20, nullable: true })
+  fiscalPackageCode: string | null;
+
   @Column({ type: 'text', nullable: true })
   description: string | null;
 

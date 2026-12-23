@@ -49,7 +49,18 @@ export class CreateLabTestDto {
   @IsString({ each: true })
   @Length(1, 100, { each: true })
   options?: string[];
+  @ApiPropertyOptional({ type: [String], description: 'TEXT / OPTION tests: answers that count as a positive finding' })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsString({ each: true })
+  @Length(1, 100, { each: true })
+  positiveAnswers?: string[];
   @ApiPropertyOptional({ default: 1 }) @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(4) decimals?: number;
+  @ApiPropertyOptional({ nullable: true, description: 'NUMBER: warn when it differs from the previous result by more than this, %' }) @IsOptional() @EmptyToNull() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0.01) @Max(99999) deltaPercent?: number | null;
+  @ApiPropertyOptional({ nullable: true, description: 'NUMBER: the same in the unit of the test' }) @IsOptional() @EmptyToNull() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 4 }) @Min(0.0001) @Max(LIMIT) deltaAbsolute?: number | null;
+  @ApiPropertyOptional({ nullable: true, description: 'A previous result older than this many days gives no warning' }) @IsOptional() @EmptyToNull() @Type(() => Number) @IsInt() @Min(1) @Max(36500) deltaDays?: number | null;
+  @ApiPropertyOptional({ default: false, description: 'TEXT / OPTION: warn when the answer differs from the previous one' }) @IsOptional() @IsBoolean() deltaAnswer?: boolean;
   @ApiPropertyOptional({ nullable: true }) @IsOptional() @EmptyToNull() @Trim() @IsString() @MaxLength(200) method?: string | null;
   @ApiPropertyOptional({ default: 0 }) @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(100000) sortOrder?: number;
   @ApiPropertyOptional({ default: true }) @IsOptional() @IsBoolean() isActive?: boolean;

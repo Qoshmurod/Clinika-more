@@ -6,6 +6,9 @@ export interface JwtAccessPayload {
   sub: string;
   role: Role;
   login: string;
+  /** Milliseconds; `iat` has whole seconds only. Missing in tokens of older versions. */
+  issuedAt?: number;
+  iat?: number;
 }
 
 export interface JwtRefreshPayload {
@@ -21,6 +24,8 @@ export interface AuthUser {
   firstName: string;
   lastName: string;
   mustChangePassword: boolean;
+  /** Must connect an authenticator app before anything else opens. */
+  mustSetupTwoFactor?: boolean;
   doctorId: string | null;
   /** null — head office: may work in any branch. Everybody else is locked to this one. */
   branchId: string | null;

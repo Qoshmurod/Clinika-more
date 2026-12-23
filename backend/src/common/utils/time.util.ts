@@ -34,3 +34,6 @@ export const formatDate = (date: Date, tz: string): string => formatInTimeZone(d
 /** ISO weekday 1..7 (Mon..Sun) in the timezone. */
 export const isoWeekdayInTz = (tz: string, date: Date = new Date()): number => Number(formatInTimeZone(date, tz, 'i'));
 export const timeInTz = (tz: string, date: Date = new Date()): string => formatInTimeZone(date, tz, 'HH:mm');
+
+/** `a` is before `b`, by the minute: times typed on a form have no seconds. */
+export const isMinuteBefore = (a: Date, b: Date): boolean => Math.floor(a.getTime() / 60_000) < Math.floor(b.getTime() / 60_000);

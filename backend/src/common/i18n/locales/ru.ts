@@ -85,6 +85,7 @@ export const ru: Record<I18nKey, string> = {
   'receipt.method': 'Способ оплаты:',
   'receipt.contract': 'Договор:',
   'receipt.cashier': 'Кассир:',
+  'receipt.fiscal': 'Фискальный чек',
   'receipt.telegram': 'Получайте результаты анализов в Telegram',
   'receipt.ticketNumber': 'НОМЕР ТАЛОНА',
   'receipt.room': 'КАБИНЕТ',

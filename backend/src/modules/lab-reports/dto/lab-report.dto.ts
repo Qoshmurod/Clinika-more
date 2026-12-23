@@ -1,9 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsIn, IsOptional, IsString, IsUUID, Length, MaxLength, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsOptional, IsString, IsUUID, Length, MaxLength, ValidateNested } from 'class-validator';
 import { DateRangeQueryDto } from '../../../common/dto/date-range-query.dto';
 import { EmptyToNull, ToArray, Trim } from '../../../common/dto/transforms';
 import { LAB_REPORT_STATUSES, LabReportStatus } from '../entities/lab-report.entity';
+import { IsolateDto } from './microbiology.dto';
 
 export class LabReportQueryDto extends DateRangeQueryDto {
   @ApiPropertyOptional({ enum: LAB_REPORT_STATUSES, isArray: true, description: 'Comma separated' })
@@ -42,6 +43,18 @@ export class SaveLabReportDto {
   @ValidateNested({ each: true })
   @Type(() => ReportValueDto)
   values?: ReportValueDto[];
+  @ApiPropertyOptional({ nullable: true, description: 'The document S / I / R was read by' }) @IsOptional() @EmptyToNull() @Trim() @IsString() @MaxLength(200) sensitivityStandard?: string | null;
+  @ApiPropertyOptional({ type: [IsolateDto], description: 'Replaces the microorganisms found' })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @ValidateNested({ each: true })
+  @Type(() => IsolateDto)
+  isolates?: IsolateDto[];
+}
+
+export class SubmitLabReportDto {
+  @ApiPropertyOptional({ default: false, description: 'Issue a preliminary result; the report stays open for the final one' }) @IsOptional() @IsBoolean() preliminary?: boolean;
 }
 
 export class ReasonDto {

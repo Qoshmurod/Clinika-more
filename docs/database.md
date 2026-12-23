@@ -52,6 +52,9 @@ erDiagram
 | `role_permissions` | Permission codes of a role | PK (`role_id`, `permission`), `role_id` FK CASCADE, `permission` varchar(64) — a code of the in-code catalog (no `permissions` table) |
 | `user_permissions` | Direct grants to one account | PK (`user_id`, `permission`), `can_grant` (may pass the code on; set by a super admin only), `granted_by_id` FK SET NULL, `created_at`; `user_id` FK CASCADE |
 | `refresh_tokens` | Refresh-token sessions (rotation) | PK = JWT `jti`, `token_hash` (SHA-256), `revoked_at`, `replaced_by_id`, `login_history_id` |
+| `user_two_factor` | Authenticator app of an account | PK = `user_id`, `secret` and `pending_secret` (AES-256-GCM), `enabled_at`, `last_used_step` (replay protection), `sessions_ended_at` (older access tokens are refused) |
+| `user_recovery_codes` | One-time recovery codes | `code_hash`, `used_at` |
+| `two_factor_requirements` | Who must use an app | exactly one of `account_type` / `role_id`; `KIOSK` refused by CHECK |
 | `doctors` | Doctor profile 1:1 with user | `user_id` UNIQUE FK RESTRICT, `specialty`, `room_number`, `work_schedule` jsonb, `is_available` |
 | `doctor_services` | Doctor ⇄ service (M:N) | UNIQUE(`doctor_id`,`service_id`), CASCADE on both sides |
 | `departments` | Service groups | `code` UNIQUE, `queue_prefix` UNIQUE (1–3 letters), `is_active`, `sort_order`, `issues_results` (its services end with a result file: laborant's pending list, bot QR on the receipt; LAB and UZI by default) |
@@ -68,10 +71,16 @@ erDiagram
 | `payment_items` | Services on a payment | snapshots of `service_name`, `service_code`, `price`; `department_id`, `doctor_id` |
 | `payment_transactions` | Every money movement | `type` PAYMENT/REFUND, `method`, `amount` CHECK > 0 — **revenue reports are computed from here** |
 | `queue_counters` | Ticket number allocator | PK (`queue_date`, `prefix`), `last_number` |
-| `queue_tickets` | Queue entries | UNIQUE(`queue_date`, `ticket_number`), status enum, `room_number` snapshot, `called_at`, `called_count`, `started_at`, `completed_at` |
+| `queue_tickets` | Queue entries | UNIQUE(`queue_date`, `ticket_number`), status enum, `room_number` snapshot, `called_at`, `called_count`, `started_at`, `completed_at`, `appointment_at` (booked time, null = walk-in) |
+| `appointments` | Advance bookings | `doctor_id` FK, `service_id`, `patient_id` (null: a caller, see `contact_name` / `contact_phone`), `starts_at` < `ends_at`, `status` BOOKED/ARRIVED/NO_SHOW/CANCELLED, `payment_id` once arrived. EXCLUDE constraint `ex_appointments_doctor_time`: BOOKED rows of a doctor never overlap (extension `btree_gist`) |
+| `appointment_reminders` | Telegram reminders done; `sent_at` null = not needed or not delivered | PK (`appointment_id`, `kind` DAY/HOURS, `starts_at`), FK CASCADE |
+| `doctor_booking_settings` / `doctor_schedule_exceptions` | How a doctor is booked; days off and days with other hours | PK `doctor_id`; PK (`doctor_id`, `day`) |
 | `queue_ticket_services` | Services served under a ticket | links to `payment_items` |
-| `visits` | Clinical encounter | `queue_ticket_id` UNIQUE, complaint / diagnosis / notes |
-| `audit_logs` | Change journal | `action` enum (adds GRANT, REVOKE, DAY_CLOSE, DAY_REOPEN, IMPORT, UPLOAD, SYSTEM_UPDATE, BOT_ACCESS — a result found / sent by the Telegram bot without a verified phone, `user_id` NULL), `is_super_admin` (actor was a super admin → visible to super admins only), `module`, `entity`, `entity_id`, `old_value`/`new_value` jsonb (secrets stripped, images replaced by `[image]`), IP, UA |
+| `visits` | Clinical encounter | `queue_ticket_id` UNIQUE, complaint / diagnosis / notes (texts from before `medical_notes`) |
+| `medical_notes` | Doctor's note of a visit | `visit_id` UNIQUE, `status` DRAFT/SIGNED, `version`; a trigger refuses UPDATE and DELETE once signed |
+| `medical_note_templates` | Ready texts for visit notes | `department_id` NULL = every department |
+| `medical_note_addenda` | Additions to a signed note | a trigger refuses UPDATE and DELETE |
+| `audit_logs` | Change journal | `action` enum (adds GRANT, REVOKE, DAY_CLOSE, DAY_REOPEN, IMPORT, UPLOAD, SYSTEM_UPDATE, BOT_ACCESS — a result found / sent by the Telegram bot without a verified phone, `user_id` NULL, VIEW — a medical record was opened, SIGN — a visit note was signed), `is_super_admin` (actor was a super admin → visible to super admins only), `module`, `entity`, `entity_id`, `old_value`/`new_value` jsonb (secrets stripped, images replaced by `[image]`), IP, UA |
 | `login_history` | Login attempts | `is_super_admin` (same visibility flag), success/failure reason, IP, UA, parsed browser/OS/device, `logout_at` |
 | `system_settings` | Key/value settings | `key` PK, `value` jsonb |
 | `sampling_acts` | Samples taken at an organization's site | `act_number` UNIQUE (`0007/2026`, from `sampling_act_counters` per year), `contract_id` FK SET NULL, `organization` (snapshot), `object_name`, `sampled_at`, `delivered_at` CHECK ≥ `sampled_at`, sampler and site representative |
@@ -81,6 +90,28 @@ erDiagram
 | `test_protocols` | Result document of a site sample | `sample_id` UNIQUE FK RESTRICT, `protocol_number` UNIQUE (from `test_protocol_counters` per year), `revision`, `status` DRAFT/SUBMITTED/APPROVED, `verify_code` UNIQUE, `pdf` bytea (`select: false`); CHECK: approved rows have number, code, PDF and time |
 | `test_protocol_values` | One indicator of a protocol | PK (`protocol_id`, `test_id`), snapshots of name, unit and limits, `value` as printed, `conforms` (null = not decided) |
 | `requirement_set_services` / `test_protocol_services` | Lab services done per site sample, for reagent norms and the analyzer check | PK (`set_id` or `protocol_id`, `service_id`), `quantity` 1..100; protocol rows also `day` (indexed with `service_id`) and `stage` (last stage done, null = all) |
+| `lab_organisms`, `lab_antibiotics`, `lab_organism_antibiotics` | The laboratory's bacteriology catalogs and the antibiotics tested per microorganism | names UNIQUE regardless of case, `is_active` |
+| `lab_report_isolates` / `lab_isolate_sensitivities` | Microorganisms found in a lab report and their antibiotic sensitivity | name snapshots, `quantity` as written; `zone_mm`, `mic`, `category` S/I/R (chosen by the laboratory) |
+| `lab_report_preliminaries` | Preliminary results as issued | `report_id` FK RESTRICT, `issued_at`, submitter and approver, `pdf` bytea (`select: false`) |
+| `hygiene_programs` | Hygiene training programs with the organization's own rules | name UNIQUE regardless of case; `pass_percent`, `validity_months`, `certificate_title` nullable |
+| `hygiene_groups` | One training of a group | `group_number` UNIQUE, copies of the program, `status` DRAFT/SUBMITTED/APPROVED |
+| `hygiene_participants` | Participants, score, outcome and certificate | `certificate_number` UNIQUE, `valid_until`, `revoked_at` |
+| `hygiene_counters` | Last group and certificate number per year | PK (`kind`, `year`) |
+| `lab_findings` | Positive patient results and site samples that do not meet the requirement | `lab_report_id` / `test_protocol_id` UNIQUE FK SET NULL; exactly one of `patient_id`, `sample_id`; `items` jsonb, `changed_at`, `not_required_*`, `withdrawn_at` |
+| `lab_finding_notifications` | Who was told about a finding | `finding_id` FK CASCADE, `recipient`, `channel`, `reference`, `notified_at`; one with `created_at` before the finding's `changed_at` is out of date |
+| `lab_journals` | Layouts of registration journals | name UNIQUE regardless of case, `source`, `service_ids`, `columns` jsonb (`key`, `title`) |
+| `lab_assays` | ELISA / PCR setups of the laboratory | name UNIQUE regardless of case, `test_id` FK RESTRICT, `reagent_id` FK SET NULL, `rules` jsonb (controls, cut-off, answers) |
+| `lab_critical_alerts` | Critical values of a patient result | `lab_report_id` UNIQUE FK SET NULL; `items` jsonb (value and the limit it passed), `changed_at`, `withdrawn_at`; never deleted |
+| `lab_critical_events` | What was done about a critical result | `kind` TELEGRAM / INFORMED / ACKNOWLEDGED, `recipient`, `happened_at`, `created_by_id` |
+| `temperature_points` | Where the temperature is measured | `equipment_id` FK RESTRICT, `name` (chamber), `closed_on` |
+| `temperature_schedules` | Range and expected readings from a day on | UNIQUE (`point_id`, `valid_from`); `low`, `high`, `shifts` and `weekdays` jsonb; empty `weekdays` = a pause |
+| `temperature_readings` | One reading | UNIQUE (`point_id`, `day`, `shift`); `value` or `note` is required; `low`, `high` copied; `is_out`, `is_late`, `action`, `correct_reason` |
+| `lab_disposals` | Entry of the disposal log | `number` serial UNIQUE; `method`, `conditions`, `needs_confirmation`, `confirmed_by_id`, `cancelled_at`; never deleted |
+| `lab_disposal_items` | What was disposed of | `kind` SAMPLE / CULTURE / OTHER; `sample_id` FK RESTRICT; partial UNIQUE (`sample_id`) for an active SAMPLE |
+| `lab_referrals` | Sample sent to another laboratory | `number` serial UNIQUE; `sample_id` FK RESTRICT; `due_on`, `received_at`, `document_number`, `cancelled_at`; `done_here` = reagents counted here too; partial index on `due_on` for awaited ones |
+| `lab_referral_tests` | Indicators asked for | PK (`referral_id`, `test_id`) |
+| `lab_runs` | One plate or amplification | `run_number` UNIQUE (`lab_run_counters`, per year), `rules` copied from the assay, `status`, `is_valid` set on completion, `kit_lot`, `cutoff`, `problems` jsonb |
+| `lab_run_wells` | Wells of a run | UNIQUE (`run_id`, `position`) and (`run_id`, `sample_id`); exactly one of `control_code`, `sample_id`; `report_id` = the result the answer went to, or `transfer_skip` |
 | `lab_results` | Lab / diagnostics result files given to a patient | `patient_id` FK RESTRICT, `queue_ticket_id` FK RESTRICT (null: a result from elsewhere; else the ticket's patient), `title` (default: the ticket's service names), `note` (shown to the patient), `file_name`, `file_mime`, `file_size`, `file_data` bytea NOT NULL (`select: false`), `created_by_id` FK SET NULL; indexes (`patient_id`, `created_at`) and `queue_ticket_id` |
 | `telegram_chats` | Private chats with the lab results bot | `telegram_user_id` bigint UNIQUE, `chat_id` bigint, `username`, `language` (uz/ru), `phone` + `phone_tail` (last 9 digits, indexed) once the user shared **their own** contact, `verified_at`, `is_active` (false after the user blocked the bot), `last_seen_at`. No patient id is stored: a chat sees the patients whose **current** phone ends with `phone_tail` |
 | `lab_result_deliveries` | A result sent to a chat | `lab_result_id` FK CASCADE, `telegram_chat_id` FK CASCADE, UNIQUE (`lab_result_id`, `telegram_chat_id`) — never sent twice, `message_ids` int[] (to take the message back when the result is deleted), `sent_at`, `error` |
@@ -89,7 +120,7 @@ erDiagram
 
 `users.role` stays an enum, but it is the **account type** (`SUPER_ADMIN`, `STAFF`, `DOCTOR`, `KIOSK`): a doctor cabinet and a kiosk device
 need different behaviour (own queue, no permissions) that a permission set cannot express. What a `STAFF`/`DOCTOR` may do comes from the
-dynamic `roles` / `role_permissions` tables plus direct `user_permissions`. The 31 permission codes live in code
+dynamic `roles` / `role_permissions` tables plus direct `user_permissions`. The 66 permission codes live in code
 (`permissions.catalog.ts`); the database stores them as `varchar` and every read is filtered through the catalog, so no `permissions`
 lookup table has to be kept in sync. Effective permissions are loaded on each authenticated request (see [roles-permissions.md](roles-permissions.md)).
 
@@ -166,6 +197,7 @@ The seed always creates `admin01` (SUPER_ADMIN) and `panel01` (KIOSK) plus the p
 | 13 | `1793001100000-WebsiteArticleImages` | Article picture gallery (`images` jsonb) |
 | 14 | `1793002600000-LabResultsTelegram` | `lab_results`, `telegram_chats`, `lab_result_deliveries`; `departments.issues_results` (on for LAB and UZI); `audit_action` value `BOT_ACCESS`; LAB_RESULTS_VIEW / LAB_RESULTS_MANAGE for the Administrator preset |
 | … | `1793004300000-Branches` | `branches`, `geo_regions`, `geo_units`; `branch_id`, trigger and row-level security on every branch table, role `clinika_app` — see [branches.md](branches.md) |
+| – | `1793007000000-StaffTwoFactor` | The three two-factor tables; `login_challenges.method` (`TELEGRAM` / `APP`), `code_hash` nullable |
 
 Enum values added by migrations (`TRANSFER`, new audit actions) are never dropped by `down` — PostgreSQL cannot remove an enum value.
 

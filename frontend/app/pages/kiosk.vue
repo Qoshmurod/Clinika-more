@@ -3,7 +3,7 @@ import type { Gender, KioskCatalog, KioskCatalogDepartment, KioskRequest, Servic
 import { ApiError } from '~/utils/api-error'
 import { KIOSK_IDLE_MS, KIOSK_SUCCESS_RESET_MS } from '~/utils/constants'
 import { LOCALE_CODES, LOCALE_SHORT } from '~/utils/locales'
-import { formatUzPhone, isValidUzPhone, normalizePhone } from '~/utils/phone'
+import { formatUzLocalPhone, isValidUzPhone, normalizePhone } from '~/utils/phone'
 
 definePageMeta({ roles: ['KIOSK'], permissions: ['PAYMENTS_CREATE', 'APPOINTMENTS_VIEW'], layout: 'kiosk', branchRequired: true, titleKey: 'kiosk.title' })
 
@@ -25,7 +25,7 @@ const form = reactive<{ lastName: string; firstName: string; middleName: string;
   lastName: '',
   firstName: '',
   middleName: '',
-  phone: '+998 ',
+  phone: '',
   birthDate: '',
   gender: undefined,
 })
@@ -115,7 +115,7 @@ const errors = computed(() => ({
 const formValid = computed(() => !errors.value.lastName && !errors.value.firstName && !errors.value.phone)
 
 function onPhoneInput(v: string | number) {
-  form.phone = formatUzPhone(String(v))
+  form.phone = formatUzLocalPhone(String(v))
 }
 
 function goBack() {
@@ -161,7 +161,7 @@ function reset() {
   step.value = 0
   activeDepartment.value = null
   selected.value = []
-  Object.assign(form, { lastName: '', firstName: '', middleName: '', phone: '+998 ', birthDate: '', gender: undefined })
+  Object.assign(form, { lastName: '', firstName: '', middleName: '', phone: '', birthDate: '', gender: undefined })
   touched.value = false
   created.value = null
   submitError.value = false
@@ -333,17 +333,24 @@ const genderItems = computed(() => [
           </label>
           <label class="block">
             <span class="mb-2 block text-lg font-semibold">{{ t('person.phone') }} *</span>
-            <UInput
-              :model-value="form.phone"
-              type="tel"
-              inputmode="tel"
-              size="xl"
-              class="w-full"
-              :ui="{ base: 'h-16 text-xl tabular' }"
-              :color="touched && errors.phone ? 'error' : 'primary'"
-              :highlight="touched && errors.phone"
-              @update:model-value="onPhoneInput"
-            />
+            <!-- The country code stays outside the input: a tap before a code inside it put the digits in the wrong place -->
+            <span class="flex items-center gap-3">
+              <span class="text-xl font-semibold tabular">+998</span>
+              <UInput
+                :model-value="form.phone"
+                type="tel"
+                inputmode="tel"
+                maxlength="12"
+                placeholder="90 123 45 67"
+                autocomplete="off"
+                size="xl"
+                class="w-full"
+                :ui="{ base: 'h-16 text-xl tabular' }"
+                :color="touched && errors.phone ? 'error' : 'primary'"
+                :highlight="touched && errors.phone"
+                @update:model-value="onPhoneInput"
+              />
+            </span>
             <span v-if="touched && errors.phone" class="mt-1 block text-error">{{ t('kiosk.phoneInvalid') }}</span>
           </label>
           <label class="block">
@@ -377,7 +384,7 @@ const genderItems = computed(() => [
           <div class="rounded-3xl border border-default bg-default p-6">
             <p class="text-muted">{{ t('kiosk.patient') }}</p>
             <p class="mt-1 text-2xl font-bold text-highlighted">{{ form.lastName }} {{ form.firstName }} {{ form.middleName }}</p>
-            <p class="mt-3 text-xl tabular">{{ form.phone }}</p>
+            <p class="mt-3 text-xl tabular">+998 {{ form.phone }}</p>
             <p v-if="form.birthDate" class="mt-1 text-lg text-muted">{{ form.birthDate.split('-').reverse().join('.') }}</p>
             <p v-if="form.gender" class="text-lg text-muted">{{ t(`enums.gender.${form.gender}`) }}</p>
           </div>

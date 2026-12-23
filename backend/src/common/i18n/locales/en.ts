@@ -85,6 +85,7 @@ export const en: Record<I18nKey, string> = {
   'receipt.method': 'Payment method:',
   'receipt.contract': 'Contract:',
   'receipt.cashier': 'Cashier:',
+  'receipt.fiscal': 'Fiscal receipt',
   'receipt.telegram': 'Get your lab results in Telegram',
   'receipt.ticketNumber': 'TICKET NUMBER',
   'receipt.room': 'ROOM',

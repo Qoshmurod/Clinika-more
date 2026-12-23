@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, IsNull, Repository } from 'typeorm';
+import { DataSource, EntityManager, In, IsNull, Not, Repository } from 'typeorm';
 import { currentBranchId, runAsSystem } from '../../common/branch-scope/branch-scope';
 import { ERROR_CODES } from '../../common/constants/app.constants';
 import { AuditAction, Role, UserStatus } from '../../common/constants/enums';
@@ -11,6 +11,7 @@ import { IMAGE_STORAGE, ImageStorage } from '../../common/storage/image-storage'
 import { AuthUser, RequestMeta } from '../../common/types/auth.types';
 import { AUDIT_MODULES } from '../audit/audit.constants';
 import { AuditService, diffObjects } from '../audit/audit.service';
+import { LoginChallenge } from '../auth/entities/login-challenge.entity';
 import { RefreshToken } from '../auth/entities/refresh-token.entity';
 import { BranchDirectory } from '../branches/branch-directory.service';
 import { DoctorsService } from '../doctors/doctors.service';
@@ -21,13 +22,20 @@ import { RealtimeService } from '../realtime/realtime.service';
 import { CustomRole } from '../roles/entities/role.entity';
 import { assertDepartmentsExist } from '../../common/permissions/payment-scope';
 import { assertCanManageUser, hiddenFrom, resolveStaffBranch, withVisibleLastLogin } from './domain/staff-rules';
+import { UserTwoFactor } from '../two-factor/entities/two-factor.entities';
+import { TwoFactorService } from '../two-factor/two-factor.service';
 import { CreateUserDto, UpdateProfileDto, UpdateUserDto, UserQueryDto } from './dto/user.dto';
 import { User } from './entities/user.entity';
 
+/** Shown to the person and to super admins. */
+export interface TwoFactorFlags {
+  twoFactorEnabled: boolean;
+  mustSetupTwoFactor: boolean;
+}
 /** User as returned by the API: entity fields + effective permissions and role name (spec §3.3). */
-export type UserView = Omit<User, 'customRole'> & UserAccess & { branch: { id: string; code: string; name: string } | null };
+export type UserView = Omit<User, 'customRole'> & UserAccess & Partial<TwoFactorFlags> & { branch: { id: string; code: string; name: string } | null };
 /** List row: the role name instead of the full permission set. */
-export type UserListItem = Omit<User, 'customRole'> & { roleName: string | null };
+export type UserListItem = Omit<User, 'customRole'> & { roleName: string | null; twoFactorEnabled?: boolean };
 
 const SORTS = { createdAt: 'u.createdAt', lastName: 'u.lastName', login: 'u.login', role: 'u.role' };
 const AUDITED_FIELDS = [
@@ -45,6 +53,7 @@ export class UsersService {
     @Inject(IMAGE_STORAGE) private readonly images: ImageStorage,
     private readonly realtime: RealtimeService,
     private readonly branches: BranchDirectory,
+    private readonly twoFactor: TwoFactorService,
   ) {}
 
   /** Super admin accounts are listed to super admins only. */
@@ -66,7 +75,13 @@ export class UsersService {
     }
     qb.orderBy(resolveSort(query.sortBy, SORTS), query.sortOrder).addOrderBy('u.id').skip(query.skip).take(query.limit);
     const [rows, total] = await qb.getManyAndCount();
-    const items = rows.map(({ customRole, ...user }) => withVisibleLastLogin({ ...user, roleName: customRole?.name ?? null }, viewer));
+    // Who signs in without a second step is a super admin's business
+    const withApp = viewer.isSuperAdmin && rows.length
+      ? new Set((await this.dataSource.getRepository(UserTwoFactor).find({ where: { userId: In(rows.map((u) => u.id)), enabledAt: Not(IsNull()) }, select: { userId: true } })).map((r) => r.userId))
+      : null;
+    const items = rows.map(({ customRole, ...user }) =>
+      withVisibleLastLogin({ ...user, roleName: customRole?.name ?? null, ...(withApp ? { twoFactorEnabled: withApp.has(user.id) } : {}) }, viewer),
+    );
     return paginated(items, total, query.page, query.limit);
   }
 
@@ -83,7 +98,13 @@ export class UsersService {
     const access = await resolveUserAccess(this.dataSource.manager, user);
     const { customRole: _role, ...fields } = user;
     const branch = await this.branches.byId(user.branchId);
-    const view = { ...fields, ...access, branch: branch && { id: branch.id, code: branch.code, name: branch.name } };
+    const flags: Partial<TwoFactorFlags> = {};
+    if (!viewer || viewer.isSuperAdmin) {
+      const state = await this.twoFactor.state(user);
+      flags.twoFactorEnabled = state.enabled;
+      flags.mustSetupTwoFactor = state.setupRequired;
+    }
+    const view = { ...fields, ...access, branch: branch && { id: branch.id, code: branch.code, name: branch.name }, ...flags };
     return viewer ? withVisibleLastLogin(view, viewer) : view;
   }
 
@@ -233,6 +254,8 @@ export class UsersService {
     const user = await this.repo.findOne({ where: { id } });
     if (!user) throw new NotFoundException('User not found');
     await this.repo.update(id, { passwordHash: await this.passwords.hash(newPassword), mustChangePassword: true, passwordChangedAt: new Date() });
+    // A login that already passed the old password must not finish
+    await this.dataSource.getRepository(LoginChallenge).update({ userId: id, usedAt: IsNull() }, { usedAt: new Date() });
     await this.revokeSessions(id);
     this.realtime.userSignedOut(id);
     await this.audit.log({

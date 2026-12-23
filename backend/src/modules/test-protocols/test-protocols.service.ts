@@ -13,9 +13,12 @@ import { ReasonDto } from '../lab-reports/dto/lab-report.dto';
 import { approverAllowed, commandAllowed, ReportCommand } from '../lab-reports/domain/report-rules';
 import type { LabReportStatus } from '../lab-reports/entities/lab-report.entity';
 import { newVerifyCode, normalizeVerifyCode } from '../lab-results/result-stamp.service';
+import { LabFindingsService } from '../lab-registers/lab-findings.service';
 import { LabSample } from '../lab-samples/entities/lab-sample.entity';
 import { formatActNumber, ObjectKind } from '../sampling-acts/domain/act-rules';
 import { LabSampleObject } from '../sampling-acts/entities/lab-sample-object.entity';
+import type { ExternalSource } from '../lab-referrals/domain/referral';
+import { externalOfProtocol } from '../lab-referrals/referral-sources';
 import { SettingsService } from '../settings/settings.service';
 import { formatMeasured, numberConforms, parseMeasured, textConforms } from './domain/conformity';
 import { CreateTestProtocolDto, SaveProtocolServicesDto, SaveTestProtocolDto, TestProtocolQueryDto } from './dto/test-protocol.dto';
@@ -60,6 +63,8 @@ export interface TestProtocolView {
   note: string | null;
   values: ProtocolValueView[];
   services: ProtocolServiceView[];
+  /** Tests sent to another laboratory; without `receivedAt` the answer has not come. */
+  external: ExternalSource[];
   createdBy: UserRef;
   submittedAt: Date | null;
   submittedBy: UserRef;
@@ -99,6 +104,7 @@ export class TestProtocolsService {
     private readonly alerts: ControlAlertsService,
     private readonly pdf: TestProtocolPdfService,
     private readonly services: ProtocolServicesService,
+    private readonly findings: LabFindingsService,
   ) {}
 
   private baseQuery(manager: EntityManager = this.dataSource.manager): SelectQueryBuilder<TestProtocol> {
@@ -209,6 +215,7 @@ export class TestProtocolsService {
       note: p.note,
       values: (p.values ?? []).map(({ testId, testName, unit, resultType, options, low, high, text, value, conforms }) => ({ testId, testName, unit, resultType, options, low, high, text, value, conforms })),
       services: await this.services.list(id, manager),
+      external: await externalOfProtocol(manager, id),
       createdBy: pickUserRef(p.createdBy),
       submittedAt: p.submittedAt,
       submittedBy: pickUserRef(p.submittedBy),
@@ -341,6 +348,7 @@ export class TestProtocolsService {
         `UPDATE lab_samples SET status = 'READY', ready_at = $2, ready_by_id = $3, updated_at = now() WHERE id = $1 AND status <> 'READY'`,
         [protocol.sampleId, now, protocol.submittedById],
       );
+      await this.findings.recordProtocol(manager, { id, sampleId: protocol.sampleId, protocolNumber: approval.protocolNumber }, now);
       await this.log(manager, user, meta, AuditAction.UPDATE, id, `Test protocol approved: ${approval.protocolNumber}`, { status: 'APPROVED', protocolNumber: approval.protocolNumber, revision: approval.revision });
     });
     return this.findOne(id);
@@ -354,6 +362,7 @@ export class TestProtocolsService {
         .getRepository(TestProtocol)
         .update(id, { status: 'DRAFT', verifyCode: null, pdf: null, approvedAt: null, approvedById: null, submittedAt: null, submittedById: null, returnReason: dto.reason });
       await manager.getRepository(LabSample).update(protocol.sampleId, { status: 'IN_ANALYSIS', readyAt: null, readyById: null });
+      await this.findings.withdraw(manager, { testProtocolId: id }, dto.reason);
       await this.log(manager, user, meta, AuditAction.UPDATE, id, `Approved test protocol revoked: ${protocol.protocolNumber}`, { status: 'DRAFT', reason: dto.reason, revision: protocol.revision });
     });
     const view = await this.findOne(id);

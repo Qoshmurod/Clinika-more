@@ -121,6 +121,7 @@ async function remove(r: LabResult) {
       </template>
       <template #delivery-cell="{ row }">
         <UBadge :color="deliveryBadge(row.original).color" variant="soft" :icon="deliveryBadge(row.original).icon">{{ deliveryBadge(row.original).label }}</UBadge>
+        <UBadge v-if="row.original.sms" class="ml-1" :color="row.original.sms === 'FAILED' ? 'error' : 'success'" variant="soft" icon="i-lucide-message-square-text">{{ row.original.sms === 'FAILED' ? t('labResults.delivery.smsFailed') : row.original.sms === 'DELIVERED' ? t('labResults.delivery.smsDelivered') : t('labResults.delivery.smsSent') }}</UBadge>
       </template>
       <template #actions-cell="{ row }">
         <div class="flex justify-end gap-1">

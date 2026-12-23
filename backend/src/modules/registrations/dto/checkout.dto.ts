@@ -56,6 +56,8 @@ export class CheckoutDto {
 
   @ApiPropertyOptional() @IsOptional() @IsUUID() kioskRequestId?: string;
 
+  @ApiPropertyOptional({ description: "Today's appointment the patient came for" }) @IsOptional() @IsUUID() appointmentId?: string;
+
   @ApiPropertyOptional({ description: 'Existing patient (or provide `patient`)' })
   @ValidateIf((o: CheckoutDto) => !o.patient)
   @IsUUID()

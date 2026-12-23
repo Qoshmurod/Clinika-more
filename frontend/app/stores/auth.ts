@@ -54,6 +54,7 @@ export const useAuthStore = defineStore('auth', () => {
   const grantable = computed<PermissionCode[]>(() => user.value?.grantable ?? [])
   const fullName = computed(() => (user.value ? `${user.value.lastName} ${user.value.firstName}`.trim() : ''))
   const mustChangePassword = computed(() => user.value?.mustChangePassword === true)
+  const mustSetupTwoFactor = computed(() => user.value?.mustSetupTwoFactor === true)
 
   function hasRole(...roles: Role[]) {
     return !!role.value && roles.includes(role.value)
@@ -178,6 +179,7 @@ export const useAuthStore = defineStore('auth', () => {
     homePath,
     fullName,
     mustChangePassword,
+    mustSetupTwoFactor,
     isSuperAdmin,
     isHeadOffice,
     permissions,

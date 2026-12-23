@@ -15,6 +15,7 @@ import { SettingValue, SystemSetting } from '../../modules/settings/entities/sys
 import { DEFAULT_SETTINGS, SETTING_KEYS } from '../../modules/settings/settings.types';
 import { User } from '../../modules/users/entities/user.entity';
 import { seedDemoData } from './demo-data.seeder';
+import { seedDemoLab } from './demo-lab.seeder';
 import { resolveSeedPassword } from './seed-credentials';
 import { SEED_DEPARTMENTS, SEED_STAFF, SeedUser } from './seed-data';
 
@@ -28,6 +29,10 @@ export interface SeedOptions {
   kioskPassword?: string;
   demoData: boolean;
   timezone: string;
+  /** Password for each demo staff account instead of the documented one (password = login). */
+  demoStaffPassword?: () => string;
+  /** Called for every demo staff account that was created. */
+  onDemoStaff?: (login: string, password: string, title: string) => void;
 }
 
 const logger = new Logger('Seeder');
@@ -45,6 +50,7 @@ export const runSeed = async (dataSource: DataSource, options: SeedOptions): Pro
   });
   if (options.demoData) {
     await dataSource.transaction((manager) => seedDemoData(manager, options.timezone));
+    await dataSource.transaction((manager) => seedDemoLab(manager, options.timezone));
   }
   logger.log('Seed completed');
 };
@@ -103,7 +109,7 @@ const upsertUser = async (manager: EntityManager, u: SeedUser, options: SeedOpti
       profession: u.profession ?? null,
       birthDate: u.birthDate ?? null,
       // Default credentials must be changed on first production login.
-      mustChangePassword: options.isProduction,
+      mustChangePassword: options.isProduction && !u.randomPassword,
     }),
   );
   if (u.grants?.length) {
@@ -184,7 +190,10 @@ const seedStaff = async (
   const doctorRepo = manager.getRepository(Doctor);
   const linkRepo = manager.getRepository(DoctorService);
   for (const s of SEED_STAFF) {
-    const user = await upsertUser(manager, s, options, roles);
+    const isNew = await accountMissing(manager, s.login);
+    const password = options.demoStaffPassword?.() ?? s.password;
+    const user = await upsertUser(manager, { ...s, password, randomPassword: !!options.demoStaffPassword }, options, roles);
+    if (isNew) options.onDemoStaff?.(s.login, password, s.profession ?? s.role);
     if (!s.doctor) continue;
     let doctor = await doctorRepo.findOne({ where: { userId: user.id } });
     if (!doctor) {

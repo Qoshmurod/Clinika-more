@@ -22,7 +22,8 @@ async function bootstrap(): Promise<void> {
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
 
-  app.use(json({ limit: config.bodyLimit }));
+  // Payme sends its JSON-RPC calls as text/json
+  app.use(json({ limit: config.bodyLimit, type: ['application/json', 'text/json'] }));
   app.use(urlencoded({ extended: true, limit: config.bodyLimit }));
   // After the body parsers: their stream callbacks would lose the async context
   app.use(requestScope);

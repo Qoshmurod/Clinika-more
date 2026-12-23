@@ -9,6 +9,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { AuthUser, RequestMeta } from '../../common/types/auth.types';
 import { LoginHistoryQueryDto } from '../login-history/dto/login-history-query.dto';
 import { LoginHistoryService } from '../login-history/login-history.service';
+import { TwoFactorService } from '../two-factor/two-factor.service';
 import { CreateUserDto, ResetPasswordDto, UpdateUserDto, UserQueryDto } from './dto/user.dto';
 import { UsersService } from './users.service';
 
@@ -21,6 +22,7 @@ export class UsersController {
   constructor(
     private readonly users: UsersService,
     private readonly loginHistory: LoginHistoryService,
+    private readonly twoFactor: TwoFactorService,
   ) {}
 
   @Get()
@@ -62,6 +64,14 @@ export class UsersController {
     @ReqMeta() meta: RequestMeta,
   ) {
     return this.users.resetPassword(id, dto.newPassword, actor, meta);
+  }
+
+  @Post(':id/two-factor/reset')
+  @HttpCode(HttpStatus.OK)
+  @Roles(Role.SUPER_ADMIN)
+  @ApiOperation({ summary: 'Lost phone: disconnect the authenticator app and end all sessions of the employee' })
+  resetTwoFactor(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() actor: AuthUser, @ReqMeta() meta: RequestMeta) {
+    return this.twoFactor.reset(id, actor, meta);
   }
 
   @Delete(':id')

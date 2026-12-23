@@ -189,6 +189,19 @@ async function submitReset() {
   newPassword.value = ''
 }
 
+async function resetTwoFactor(u: User) {
+  const r = await confirm({
+    title: t('twoFactor.resetTitle', { name: personName(u) }),
+    description: t('twoFactor.resetHint'),
+    color: 'error',
+    confirmLabel: t('twoFactor.reset'),
+  })
+  if (!r.confirmed) return
+  await api.post(`/users/${u.id}/two-factor/reset`)
+  toast.add({ title: t('twoFactor.resetDone'), color: 'success', icon: 'i-lucide-check' })
+  void list.refresh()
+}
+
 async function deactivate(u: User) {
   const r = await confirm({ title: t('staff.deactivateTitle', { name: personName(u) }), description: t('staff.deactivateDescription'), color: 'error', confirmLabel: t('common.deactivate') })
   if (!r.confirmed) return
@@ -218,6 +231,7 @@ function rowActions(u: User): DropdownMenuItem[][] {
     [
       ...(editable(u) ? [{ label: t('common.edit'), icon: 'i-lucide-pencil', onSelect: () => openForm(u) }] : []),
       ...(auth.isSuperAdmin ? [{ label: t('staff.resetPassword'), icon: 'i-lucide-key-round', onSelect: () => (resetFor.value = u) }] : []),
+      ...(auth.isSuperAdmin && !isSelf && u.twoFactorEnabled ? [{ label: t('twoFactor.reset'), icon: 'i-lucide-shield-off', onSelect: () => void resetTwoFactor(u) }] : []),
       { label: t('profile.loginHistory'), icon: 'i-lucide-history', onSelect: () => (historyFor.value = u) },
     ],
     isSelf || !editable(u)
@@ -273,6 +287,7 @@ function rowActions(u: User): DropdownMenuItem[][] {
       <template #status-cell="{ row }">
         <StatusBadge kind="user" :value="row.original.status" />
         <UBadge v-if="row.original.mustChangePassword" color="warning" variant="outline" size="sm" class="ml-1">{{ t('staff.mustChange') }}</UBadge>
+        <UBadge v-if="row.original.twoFactorEnabled" color="success" variant="outline" size="sm" icon="i-lucide-shield-check" class="ml-1">{{ t('twoFactor.badge') }}</UBadge>
       </template>
       <template #lastLoginAt-cell="{ row }"><span class="tabular text-muted">{{ formatDateTime(row.original.lastLoginAt) }}</span></template>
       <template #actions-cell="{ row }">

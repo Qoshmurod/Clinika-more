@@ -26,6 +26,7 @@ const call = async (token, branch, method, path, body) => {
 const at = (token, branch) => ({
   get: (path) => call(token, branch, 'GET', path),
   post: (path, body = {}) => call(token, branch, 'POST', path, body),
+  put: (path, body = {}) => call(token, branch, 'PUT', path, body),
   patch: (path, body = {}) => call(token, branch, 'PATCH', path, body),
   delete: (path) => call(token, branch, 'DELETE', path),
 });
@@ -76,6 +77,33 @@ const checkout = async (b) => {
   });
   const { payment, tickets } = expectStatus(res, 201, 'checkout').data;
   Object.assign(b, { payment, ticket: tickets[0], receipt: res.data.receipt });
+};
+
+/** One row in the modules a single visit does not touch. SQL rows name no branch: the database takes it from their parent. */
+const fillModules = async (b) => {
+  const inB = at(ctx.adminToken, b.id);
+  expectOk(await inB.put(`/appointments/settings/${b.doctorId}`, { enabled: true, online: false, slotMinutes: 30, breakStart: null, breakEnd: null, horizonDays: 7 }), 'booking settings');
+  const day = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+  const [slot] = expectOk(await b.api.get(`/appointments/slots?doctorId=${b.doctorId}&date=${day}`), 'slots').data.slots;
+  b.appointment = expectOk(await b.api.post('/appointments', { doctorId: b.doctorId, startsAt: slot.startsAt, patientId: b.patient.id }), 'appointment').data;
+  const equipment = expectOk(await b.api.post('/equipment', { name: `Muzlatgich ${uid()}` }), 'equipment').data;
+  b.point = expectOk(await b.api.post('/temperature-log/points', { equipmentId: equipment.id, low: 2, high: 8, shifts: [{ name: 'Kun', until: '23:59' }], weekdays: [1, 2, 3, 4, 5, 6, 7] }), 'temperature point').data;
+  ctx.program ??= expectOk(await ctx.admin.post('/hygiene-training/programs', { name: `Dastur ${uid()}` }), 'hygiene program').data;
+  const group = { programId: ctx.program.id, organization: 'Smoke MChJ', trainerName: 'Karimov Aziz', startsOn: day, endsOn: day, participants: [{ fullName: 'Aliyev Vali' }] };
+  b.group = expectOk(await b.api.post('/hygiene-training/groups', group), 'hygiene group').data;
+  const own = async (text, params) => {
+    const [row] = await sql(`${text} RETURNING branch_id`, params);
+    expect(row.branch_id === b.id, 'the branch comes from the parent row', text);
+  };
+  await own(`INSERT INTO online_payment_orders (payment_id, order_no) VALUES ($1, $2)`, [b.payment.id, String(Date.now()).slice(-10)]);
+  await own(
+    `INSERT INTO online_payments (provider, external_id, payment_id, amount, provider_time, held_until, created_at) VALUES ('PAYME', $2, $1, 1, now(), now(), now())`,
+    [b.payment.id, `smoke-${uid()}`],
+  );
+  await own(
+    `INSERT INTO sms_messages (kind, dedupe_key, patient_id, status, send_after, expires_at) VALUES ('RESULT_READY', $2, $1, 'SENT', now(), now())`,
+    [b.patient.id, `smoke-${uid()}`],
+  );
 };
 
 /** Ids of all rows of a branch — none of them may appear in another branch's answers. */
@@ -150,6 +178,19 @@ await runScenarios(
       expect(names('b').length === 0 && names('boardB').length === 0, 'B hears nothing', [names('b'), names('boardB')]);
       expect(ctx.events.head.every((e) => e.payload.branchId === ctx.a.id), 'events name their branch', ctx.events.head);
       ctx.sockets.forEach((s) => s.close());
+    }],
+    ['appointments, laboratory journals, hygiene training, messages and online payments belong to a branch', async () => {
+      for (const b of [ctx.a, ctx.b]) await fillModules(b);
+      const list = async (api, path) => expectStatus(await api.get(path), 200, path).data.map((x) => x.id);
+      expect((await list(ctx.a.api, '/appointments?limit=100')).join() === ctx.a.appointment.id, 'appointments of A');
+      expect((await list(ctx.a.api, '/hygiene-training/groups?limit=100')).join() === ctx.a.group.id, 'groups of A');
+      const all = await list(ctx.admin, '/appointments?limit=100');
+      expect(all.includes(ctx.a.appointment.id) && all.includes(ctx.b.appointment.id), 'the head office sees both', all);
+      expectStatus(await ctx.a.api.post(`/appointments/${ctx.b.appointment.id}/cancel`), 404, 'cancel in B');
+      expectStatus(await ctx.a.api.get(`/temperature-log/points/${ctx.b.point.id}/month?month=2026-12`), 404, 'temperature of B');
+      expect((await ctx.admin.get('/temperature-log')).error?.code === 'BRANCH_REQUIRED', 'one log at a time');
+      const program = await ctx.a.api.post('/hygiene-training/programs', { name: `Dastur ${uid()}` });
+      expect(program.status === 403 && program.error.code === 'HEAD_OFFICE_ONLY', 'programs are shared by all branches', program.body);
     }],
     ['no GET route of branch A shows a row of B or of the main branch', async () => {
       const foreign = new Map([...(await idsOf(ctx.b.id)), ...(await idsOf(ctx.main.id))]);

@@ -6,8 +6,14 @@ export class VerifyCodeDto {
   @IsUUID()
   challengeId: string;
 
-  @ApiProperty({ example: '123456', description: 'Code sent to Telegram (6 digits)' })
+  @ApiProperty({ example: '123456', description: 'Code of the authenticator app or from Telegram (6 digits), or a recovery code' })
   @IsString()
-  @MaxLength(20)
+  @MaxLength(30)
   code: string;
+}
+
+export class TelegramCodeDto {
+  @ApiProperty({ description: 'challengeId returned by /auth/login' })
+  @IsUUID()
+  challengeId: string;
 }

@@ -30,7 +30,7 @@ const tone: Record<NonNullable<typeof props.color>, string> = {
   <component
     :is="props.to ? NuxtLink : 'div'"
     :to="props.to"
-    class="group block rounded-xl border border-default bg-default p-4 transition hover:border-accented sm:p-5"
+    class="@container group block rounded-xl border border-default bg-default p-4 transition hover:border-accented sm:p-5"
   >
     <div class="flex items-start justify-between gap-3">
       <p class="min-w-0 text-sm font-medium text-muted">{{ props.label }}</p>

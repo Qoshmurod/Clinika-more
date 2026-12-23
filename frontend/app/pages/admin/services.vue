@@ -47,6 +47,8 @@ interface ServiceForm {
   price: number
   durationMinutes: number
   unit: string
+  fiscalCode: string
+  fiscalPackageCode: string
   description: string
   isActive: boolean
   doctorIds: string[]
@@ -60,7 +62,7 @@ const unitItems = computed(() => [
 const open = ref(false)
 const editing = ref<Service | null>(null)
 const saving = ref(false)
-const form = reactive<ServiceForm>({ departmentId: undefined, name: '', nameRu: '', code: '', price: 0, durationMinutes: 15, unit: 'DONA', description: '', isActive: true, doctorIds: [] })
+const form = reactive<ServiceForm>({ departmentId: undefined, name: '', nameRu: '', code: '', price: 0, durationMinutes: 15, unit: 'DONA', fiscalCode: '', fiscalPackageCode: '', description: '', isActive: true, doctorIds: [] })
 
 function openForm(s: Service | null) {
   editing.value = s
@@ -72,6 +74,8 @@ function openForm(s: Service | null) {
     price: s?.price ?? 0,
     durationMinutes: s?.durationMinutes ?? 15,
     unit: s?.unit ?? 'DONA',
+    fiscalCode: s?.fiscalCode ?? '',
+    fiscalPackageCode: s?.fiscalPackageCode ?? '',
     description: s?.description ?? '',
     isActive: s?.isActive ?? true,
     doctorIds: s?.doctors?.map((d) => d.id) ?? [],
@@ -86,6 +90,8 @@ function validate(s: ServiceForm): FormError[] {
   if (!/^[A-Z0-9-]{2,30}$/.test(s.code.trim().toUpperCase())) e.push({ name: 'code', message: t('services.codeRule') })
   if (!(s.price >= 0)) e.push({ name: 'price', message: t('validation.positive') })
   if (!(s.durationMinutes > 0)) e.push({ name: 'durationMinutes', message: t('validation.positive') })
+  if (s.fiscalCode.trim() && !/^\d{17}$/.test(s.fiscalCode.trim())) e.push({ name: 'fiscalCode', message: t('services.fiscalCodeRule') })
+  if (s.fiscalPackageCode.trim() && !/^\d{1,20}$/.test(s.fiscalPackageCode.trim())) e.push({ name: 'fiscalPackageCode', message: t('services.fiscalPackageRule') })
   return e
 }
 
@@ -100,6 +106,8 @@ async function save() {
       price: form.price,
       durationMinutes: form.durationMinutes,
       unit: form.unit,
+      fiscalCode: form.fiscalCode.trim() || null,
+      fiscalPackageCode: form.fiscalPackageCode.trim() || null,
       description: form.description.trim() || null,
       isActive: form.isActive,
     }
@@ -234,6 +242,12 @@ async function showHistory(s: Service) {
           </UFormField>
           <UFormField :label="t('services.unit')" name="unit" class="sm:col-span-2" :hint="t('services.unitHint')">
             <USelect v-model="form.unit" :items="unitItems" class="w-full" />
+          </UFormField>
+          <UFormField :label="t('services.fiscalCode')" name="fiscalCode" :help="t('services.fiscalCodeHint')">
+            <UInput v-model="form.fiscalCode" inputmode="numeric" maxlength="17" class="w-full font-mono" />
+          </UFormField>
+          <UFormField :label="t('services.fiscalPackageCode')" name="fiscalPackageCode">
+            <UInput v-model="form.fiscalPackageCode" inputmode="numeric" maxlength="20" class="w-full font-mono" />
           </UFormField>
           <UFormField :label="t('services.doctors')" name="doctorIds" class="sm:col-span-2" :hint="t('services.doctorsHint')">
             <USelectMenu v-model="form.doctorIds" :items="lookups.doctorOptions.value" value-key="value" multiple :placeholder="t('common.select')" class="w-full" />

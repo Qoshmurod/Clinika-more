@@ -9,7 +9,7 @@ const src = JSON.parse(readFileSync(join(root, 'i18n/locales/uz.json'), 'utf8'))
 
 // Tokens kept verbatim (brands, codes, units). Matched as whole words, case-sensitive.
 // TELEGRAM, BOT, TOKEN: the TELEGRAM_BOT_TOKEN variable name (split at the underscores)
-const PROTECTED = ['SAM', 'TELEGRAM', 'BOT', 'TOKEN', 'Excel', 'PDF', 'pdf', 'xlsx', 'QR', 'UZS', 'IP', 'OS', 'ID', 'E-mail', 'Email', 'JSON', 'A4', 'Socket.IO', 'WebSocket', 'Wi-Fi', 'JPG', 'PNG', 'WEBP', 'MB', 'User', 'agent', 'CARD', 'admin']
+const PROTECTED = ['SAM', 'TELEGRAM', 'BOT', 'TOKEN', 'Excel', 'PDF', 'pdf', 'xlsx', 'QR', 'UZS', 'IP', 'OS', 'ID', 'E-mail', 'Email', 'JSON', 'A4', 'Socket.IO', 'WebSocket', 'Wi-Fi', 'JPG', 'PNG', 'WEBP', 'MB', 'User', 'agent', 'CARD', 'admin', 'Google', 'Authenticator', 'Microsoft']
 // Whole-word exceptions where rule-based output would be wrong.
 // Rule-based output is wrong where a digraph rule fires across a morpheme boundary (-yat|-siz, Ob|yekt) — keep these here,
 // never hand-edit uz-cyrl.json: the committed file must equal the generator output.

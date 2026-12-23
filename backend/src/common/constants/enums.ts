@@ -84,6 +84,10 @@ export enum AuditAction {
   SYSTEM_UPDATE = 'SYSTEM_UPDATE',
   /** A patient's lab results were found or sent by the Telegram bot without a verified phone (name / typed number search). */
   BOT_ACCESS = 'BOT_ACCESS',
+  /** A patient's medical record was opened. */
+  VIEW = 'VIEW',
+  /** A visit note was signed. */
+  SIGN = 'SIGN',
 }
 
 export enum ReportPeriod {

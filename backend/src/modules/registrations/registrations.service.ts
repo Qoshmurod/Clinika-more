@@ -7,6 +7,7 @@ import { roundMoney, sumMoney } from '../../common/utils/money.util';
 import { isUniqueViolation } from '../../common/utils/pg-error.util';
 import { dateInTz } from '../../common/utils/time.util';
 import { AUDIT_MODULES } from '../audit/audit.constants';
+import { AppointmentsService } from '../appointments/appointments.service';
 import { AuditService } from '../audit/audit.service';
 import { DayCloseService } from '../day-close/day-close.service';
 import { KioskRequest } from '../kiosk/entities/kiosk-request.entity';
@@ -54,6 +55,7 @@ export class RegistrationsService {
     private readonly orgContracts: OrganizationContractsService,
     private readonly dayClose: DayCloseService,
     private readonly packages: ServicePackagesService,
+    private readonly appointments: AppointmentsService,
   ) {}
 
   async checkout(dto: CheckoutDto, user: AuthUser, meta: RequestMeta): Promise<CheckoutResult> {
@@ -105,6 +107,7 @@ export class RegistrationsService {
     if (backdate) {
       if (!hasAnyPermission(user, ['PAYMENTS_BACKDATE'])) throw new ForbiddenException('Entering a payment for an earlier day needs PAYMENTS_BACKDATE');
       if (dto.kioskRequestId) throw new BadRequestException('A kiosk request is always booked on today');
+      if (dto.appointmentId) throw new BadRequestException('An appointment is always checked in on its own day');
       await this.dayClose.assertOpen(manager, [backdate]);
     }
     const bookedAt = backdate ? backdatedInstant(backdate, tz) : undefined;
@@ -179,6 +182,9 @@ export class RegistrationsService {
         ...(bookedAt ? { createdAt: bookedAt } : {}),
       });
     }
+
+    // Before the tickets: they take the booked time from the appointment of this payment
+    if (dto.appointmentId) await this.appointments.arrive(manager, dto.appointmentId, { patientId: patient.id, paymentId: payment.id, today: dateInTz(tz) }, user, meta);
 
     // 6. Queue tickets — one per doctor, numbered by the department prefix of its first service. A backdated payment
     //    gets tickets on its own day; an unseen patient is moved to today from "O‘tgan kunlardan qolgan bemorlar".

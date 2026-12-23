@@ -86,6 +86,9 @@ async function save() {
   }
 }
 
+/** Doctor whose advance booking is being set up. */
+const booking = ref<Doctor | null>(null)
+
 function workDays(d: Doctor) {
   return WEEKDAYS.filter((w) => !!d.workSchedule?.[w])
     .map((w) => t(`weekdaysShort.${w}`))
@@ -143,13 +146,18 @@ function workDays(d: Doctor) {
             :disabled="d.user?.status !== 'ACTIVE' || !auth.can('DOCTORS_MANAGE')"
             @update:model-value="(v: boolean) => toggleAvailability(d, v)"
           />
-          <UButton v-if="auth.can('DOCTORS_MANAGE')" color="neutral" variant="outline" size="sm" icon="i-lucide-pencil" :label="t('common.edit')" @click="edit(d)" />
+          <div v-if="auth.can('DOCTORS_MANAGE')" class="flex gap-1">
+            <UButton color="neutral" variant="outline" size="sm" icon="i-lucide-calendar-cog" :title="t('appointments.settings.title')" :aria-label="t('appointments.settings.title')" @click="booking = d" />
+            <UButton color="neutral" variant="outline" size="sm" icon="i-lucide-pencil" :label="t('common.edit')" @click="edit(d)" />
+          </div>
         </div>
       </UCard>
     </div>
     <div v-if="list.meta.value.totalPages > 1" class="mt-6 flex justify-center">
       <UPagination v-model:page="list.page.value" :total="list.meta.value.total" :items-per-page="list.meta.value.limit" />
     </div>
+
+    <BookingSettingsModal :doctor-id="booking?.id ?? null" :doctor-name="doctorName(booking)" @close="booking = null" />
 
     <USlideover v-model:open="open" :title="t('doctors.editTitle', { name: doctorName(editing) })" :ui="{ content: 'max-w-xl' }">
       <template #body>

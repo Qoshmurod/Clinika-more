@@ -6,6 +6,7 @@ import { RealtimeGateway } from './realtime.gateway';
 import {
   KioskNewEvent,
   KioskUpdatedEvent,
+  LabCriticalEvent,
   PaymentUpdatedEvent,
   QueueCalledEvent,
   QueueUpdatedEvent,
@@ -76,5 +77,9 @@ export class RealtimeService {
 
   paymentUpdated(event: PaymentUpdatedEvent): void {
     this.emit((b) => permRooms('PAYMENTS_VIEW', b), WS_EVENTS.PAYMENT_UPDATED, event);
+  }
+
+  labCritical(event: LabCriticalEvent, doctorId: string | null): void {
+    this.emit((b) => [...permRooms('LAB_CRITICAL_ACKNOWLEDGE', b), ...(doctorId ? [WS_ROOMS.doctor(doctorId)] : [])], WS_EVENTS.LAB_CRITICAL, event);
   }
 }

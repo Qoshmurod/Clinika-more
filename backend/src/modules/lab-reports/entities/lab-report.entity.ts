@@ -1,4 +1,4 @@
-import { Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, OneToMany, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
+import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, OneToMany, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 import { LabResult } from '../../lab-results/entities/lab-result.entity';
 import { Patient } from '../../patients/entities/patient.entity';
 import { QueueTicket } from '../../queues/entities/queue-ticket.entity';
@@ -13,6 +13,7 @@ export type LabReportStatus = (typeof LAB_REPORT_STATUSES)[number];
  * it (APPROVED). Approval renders the PDF (with the QR code) as a `lab_results` file, which the bot then delivers.
  */
 @Entity('lab_reports')
+@Check('chk_lab_reports_preliminary', `NOT "is_preliminary" OR "status" = 'SUBMITTED'`)
 @Index('idx_lab_reports_patient', ['patientId', 'createdAt'])
 @Index('idx_lab_reports_status', ['status', 'updatedAt'])
 @Index('idx_lab_reports_ticket', ['queueTicketId'])
@@ -43,6 +44,14 @@ export class LabReport {
 
   @Column({ type: 'varchar', length: 10, default: 'DRAFT' })
   status: LabReportStatus;
+
+  /** The document the antibiotic sensitivity (S / I / R) was read by. */
+  @Column({ type: 'varchar', length: 200, nullable: true })
+  sensitivityStandard: string | null;
+
+  /** What waits for approval is a preliminary result; the report becomes a draft again once it is issued. */
+  @Column({ default: false })
+  isPreliminary: boolean;
 
   @Column({ type: 'uuid', nullable: true })
   createdById: string | null;

@@ -21,6 +21,7 @@ const error = ref<ApiError | null>(null)
 const busyId = ref<string | null>(null)
 const now = useNow({ scheduler: (cb) => useIntervalFn(cb, 30_000) })
 const pendingResults = ref<{ reload: () => Promise<void> } | null>(null)
+const bookings = ref<{ reload: () => Promise<void> } | null>(null)
 
 async function loadDoctor() {
   doctor.value = await api.get<Doctor>('/doctors/me')
@@ -32,6 +33,8 @@ async function loadQueue(silent = false) {
     error.value = null
     // a started / completed lab visit now waits for its result
     void pendingResults.value?.reload()
+    // a booked patient who checked in moves from the bookings to the queue
+    void bookings.value?.reload()
   } catch (e) {
     if (!silent) error.value = e instanceof ApiError ? e : new ApiError(0, 'NETWORK_ERROR', String(e))
   } finally {
@@ -59,7 +62,7 @@ realtime.onReconnect(() => void loadQueue(true))
 useIntervalFn(() => void loadQueue(true), DOCTOR_POLL_MS)
 
 const current = computed(() => tickets.value.find((tk) => tk.status === 'IN_PROGRESS') ?? tickets.value.find((tk) => tk.status === 'CALLED') ?? null)
-const waiting = computed(() => tickets.value.filter((tk) => tk.status === 'WAITING').sort((a, b) => a.sequence - b.sequence))
+const waiting = computed(() => queueTurn(tickets.value.filter((tk) => tk.status === 'WAITING'), now.value.getTime()))
 const skipped = computed(() => tickets.value.filter((tk) => tk.status === 'SKIPPED'))
 const completedCount = computed(() => tickets.value.filter((tk) => tk.status === 'COMPLETED').length)
 const hasActive = computed(() => tickets.value.some((tk) => tk.status === 'IN_PROGRESS'))
@@ -92,25 +95,26 @@ async function skip(tk: QueueTicket) {
   if (r.confirmed) await run(tk, 'skip', 'toast.ticketSkipped')
 }
 
-// Completion form
-const completeOpen = ref(false)
-const visit = reactive({ complaint: '', diagnosis: '', notes: '' })
-function openComplete() {
-  Object.assign(visit, { complaint: '', diagnosis: '', notes: '' })
-  completeOpen.value = true
+// Visit note: written during the visit, and once more offered when it ends
+const unsigned = ref<{ reload: () => Promise<void> } | null>(null)
+const noteOpen = ref(false)
+const finishing = ref(false)
+/** Kept apart from `current`: a queue update must not switch the open note to another patient. */
+const noteTicket = ref<QueueTicket | null>(null)
+function openNote(finish: boolean) {
+  noteTicket.value = current.value
+  finishing.value = finish
+  noteOpen.value = true
 }
 async function complete() {
-  const tk = current.value
+  const tk = noteTicket.value
   if (!tk) return
   busyId.value = tk.id
   try {
-    await api.post(`/queues/${tk.id}/complete`, {
-      complaint: visit.complaint.trim() || undefined,
-      diagnosis: visit.diagnosis.trim() || undefined,
-      notes: visit.notes.trim() || undefined,
-    })
-    completeOpen.value = false
+    await api.post(`/queues/${tk.id}/complete`, {})
+    noteOpen.value = false
     toast.add({ title: t('toast.visitCompleted', { n: tk.ticketNumber }), color: 'success', icon: 'i-lucide-check-check' })
+    void unsigned.value?.reload()
     await loadQueue(true)
   } finally {
     busyId.value = null
@@ -210,7 +214,8 @@ defineShortcuts({
                 <UButton size="xl" color="warning" variant="soft" icon="i-lucide-user-x" :label="t('doctorCabinet.noShow')" @click="skip(current)" />
               </template>
               <template v-else>
-                <UButton size="xl" color="success" icon="i-lucide-check-check" :loading="busyId === current.id" :label="t('queues.complete')" @click="openComplete" />
+                <UButton size="xl" color="success" icon="i-lucide-check-check" :loading="busyId === current.id" :label="t('queues.complete')" @click="openNote(true)" />
+                <UButton size="xl" color="neutral" variant="outline" icon="i-lucide-file-pen-line" :label="t('medicalRecords.note')" @click="openNote(false)" />
               </template>
               <UButton v-if="current.patient" size="xl" color="neutral" variant="ghost" icon="i-lucide-folder-open" :label="t('doctorCabinet.history')" :to="`/doctor/patient/${current.patientId}`" />
             </div>
@@ -233,7 +238,10 @@ defineShortcuts({
             <li v-for="(tk, i) in waiting" :key="tk.id" class="flex items-center gap-4 py-3">
               <span class="w-16 shrink-0 font-mono text-2xl font-bold" :class="i === 0 ? 'text-primary' : 'text-highlighted'">{{ tk.ticketNumber }}</span>
               <div class="min-w-0 flex-1">
-                <p class="truncate font-medium text-highlighted">{{ personName(tk.patient, true) }}</p>
+                <p class="flex items-center gap-2 font-medium text-highlighted">
+                  <span class="truncate">{{ personName(tk.patient, true) }}</span>
+                  <UBadge v-if="tk.appointmentAt" color="info" variant="subtle" size="sm" icon="i-lucide-calendar-clock" class="tabular">{{ formatTime(tk.appointmentAt) }}</UBadge>
+                </p>
                 <p class="truncate text-xs text-muted">{{ tk.services.map((s) => s.name).join(', ') }} · {{ t('queues.waitingFor', { n: waitedFor(tk) }) }}</p>
               </div>
               <UButton
@@ -251,6 +259,10 @@ defineShortcuts({
         </PageSection>
       </div>
 
+      <DoctorAppointments ref="bookings" />
+
+      <UnsignedNotes ref="unsigned" />
+
       <PendingLabResults ref="pendingResults" />
 
       <PageSection v-if="skipped.length" :title="t('doctorCabinet.skipped')" icon="i-lucide-skip-forward">
@@ -264,26 +276,14 @@ defineShortcuts({
       </PageSection>
     </div>
 
-    <UModal v-model:open="completeOpen" :title="t('doctorCabinet.completeTitle', { n: current?.ticketNumber ?? '' })" :description="personName(current?.patient, true)">
-      <template #body>
-        <div class="space-y-4">
-          <UFormField :label="t('visits.complaint')">
-            <UTextarea v-model="visit.complaint" :rows="2" class="w-full" autoresize />
-          </UFormField>
-          <UFormField :label="t('visits.diagnosis')">
-            <UTextarea v-model="visit.diagnosis" :rows="2" class="w-full" autoresize />
-          </UFormField>
-          <UFormField :label="t('visits.notes')">
-            <UTextarea v-model="visit.notes" :rows="3" class="w-full" autoresize />
-          </UFormField>
-        </div>
-      </template>
-      <template #footer>
-        <div class="flex w-full justify-end gap-2">
-          <UButton color="neutral" variant="ghost" :label="t('common.cancel')" @click="completeOpen = false" />
-          <UButton color="success" icon="i-lucide-check-check" :loading="!!busyId" :label="t('queues.complete')" @click="complete" />
-        </div>
-      </template>
-    </UModal>
+    <VisitNoteModal
+      v-model:open="noteOpen"
+      :ticket-id="noteTicket?.id ?? null"
+      :finishing="finishing"
+      :title="finishing ? t('doctorCabinet.completeTitle', { n: noteTicket?.ticketNumber ?? '' }) : t('medicalRecords.note')"
+      :patient-name="personName(noteTicket?.patient, true)"
+      @saved="unsigned?.reload()"
+      @finish="complete"
+    />
   </AppPage>
 </template>

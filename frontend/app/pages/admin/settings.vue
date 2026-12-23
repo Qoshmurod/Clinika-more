@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { FormError } from '@nuxt/ui'
-import type { ContactPanel, SystemSettings, TelegramBotStatus } from '~/types/api'
+import type { ContactPanel, SmsOverview, SystemSettings, TelegramBotStatus } from '~/types/api'
 import { ApiError } from '~/utils/api-error'
 
 definePageMeta({ superAdmin: true, titleKey: 'nav.settings' })
@@ -10,6 +10,7 @@ const api = useApi()
 const toast = useToast()
 const settingsStore = useSettingsStore()
 const voice = useVoiceAnnouncer()
+const { formatDateTime } = useDate()
 
 const EMPTY_CONTACT_PANEL: ContactPanel = { enabled: false, telegram: '', instagram: '', phone: '', text: '' }
 
@@ -18,6 +19,7 @@ const saving = ref(false)
 const error = ref<ApiError | null>(null)
 const form = ref<SystemSettings | null>(null)
 const bot = ref<TelegramBotStatus | null>(null)
+const sms = ref<SmsOverview | null>(null)
 
 async function load() {
   loading.value = true
@@ -40,6 +42,7 @@ onMounted(load)
 // Secondary: the bot status line must never fail the page
 onMounted(async () => {
   bot.value = await api.get<TelegramBotStatus>('/telegram-bot/status', undefined, { toastError: false }).catch(() => null)
+  sms.value = await api.get<SmsOverview>('/sms/status', undefined, { toastError: false }).catch(() => null)
 })
 
 const TIMEZONES = ['Asia/Tashkent', 'Asia/Samarkand', 'Asia/Almaty', 'Asia/Bishkek', 'Asia/Dushanbe', 'Europe/Moscow', 'UTC']
@@ -205,10 +208,35 @@ async function testVoice() {
             </UFormField>
           </div>
         </PageSection>
+        <PageSection :title="t('sms.title')" :description="t('sms.subtitle')" icon="i-lucide-message-square-text" class="lg:col-span-2">
+          <div class="space-y-4">
+            <div v-if="sms" class="flex flex-wrap items-center gap-2 text-sm">
+              <UBadge :color="sms.state === 'ON' ? 'success' : sms.state === 'TEST' ? 'warning' : 'neutral'" variant="subtle" :label="sms.state === 'ON' ? t('sms.on') : sms.state === 'TEST' ? t('sms.test') : t('sms.off')" />
+              <span v-if="sms.state !== 'OFF'" class="text-muted">{{ t('sms.week', { sent: sms.sent, delivered: sms.delivered, failed: sms.failed, queued: sms.queued }) }}</span>
+            </div>
+            <p v-if="sms?.lastError" class="text-xs text-error">{{ formatDateTime(sms.lastError.at) }}: {{ sms.lastError.error }}</p>
+            <div class="grid gap-4 sm:grid-cols-2">
+              <div class="space-y-3">
+                <USwitch v-model="form.smsResultReady" :label="t('sms.result')" :description="t('sms.resultHint')" />
+                <UFormField :label="t('sms.text')" :help="t('sms.resultVars')">
+                  <UTextarea v-model="form.smsResultText" :rows="3" :maxlength="300" :disabled="!form.smsResultReady" class="w-full" />
+                </UFormField>
+              </div>
+              <div class="space-y-3">
+                <USwitch v-model="form.smsAppointmentReminder" :label="t('sms.reminder')" :description="t('sms.reminderHint')" />
+                <UFormField :label="t('sms.text')" :help="t('sms.reminderVars')">
+                  <UTextarea v-model="form.smsReminderText" :rows="3" :maxlength="300" :disabled="!form.smsAppointmentReminder" class="w-full" />
+                </UFormField>
+              </div>
+            </div>
+          </div>
+        </PageSection>
         <PageSection :title="t('labSettings.title')" icon="i-lucide-shield-check" class="lg:col-span-2">
           <div class="grid gap-4 sm:grid-cols-2">
             <USwitch v-model="form.resultsRequirePayment" :label="t('labSettings.resultsRequirePayment')" :description="t('labSettings.resultsRequirePaymentHint')" />
             <USwitch v-model="form.suspiciousActionAlerts" :label="t('labSettings.suspiciousActionAlerts')" :description="t('labSettings.suspiciousActionAlertsHint')" />
+            <USwitch v-model="form.criticalResultTelegram" :label="t('labSettings.criticalResultTelegram')" :description="t('labSettings.criticalResultTelegramHint')" />
+            <USwitch v-model="form.disposalNeedsConfirmation" :label="t('labSettings.disposalNeedsConfirmation')" :description="t('labSettings.disposalNeedsConfirmationHint')" />
             <USwitch v-model="form.reagentTwoPersonControl" :label="t('labSettings.reagentTwoPersonControl')" :description="t('labSettings.reagentTwoPersonControlHint')" />
             <USwitch v-model="form.labUploadsNeedApproval" :label="t('labSettings.labUploadsNeedApproval')" :description="t('labSettings.labUploadsNeedApprovalHint')" />
             <USwitch v-model="form.feedbackEnabled" :label="t('labSettings.feedbackEnabled')" :description="t('labSettings.feedbackEnabledHint')" />
@@ -239,6 +267,7 @@ async function testVoice() {
             <UFormField :label="t('labSettings.vatPercent')" :hint="t('labSettings.vatHint')"><UInputNumber v-model="form.requisites.vatPercent" :min="0" :max="30" class="w-full" /></UFormField>
           </div>
         </PageSection>
+        <TwoFactorPolicyPanel class="lg:col-span-2" />
         <WebsiteSettingsPanel id="website" class="lg:col-span-2" />
       </div>
       <div class="sticky bottom-0 -mx-4 flex justify-end border-t border-default bg-default/90 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">

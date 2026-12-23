@@ -15,7 +15,7 @@ import { ServicePriceHistory } from './entities/service-price-history.entity';
 import { MedicalService } from './entities/service.entity';
 
 const SORTS = { createdAt: 's.createdAt', name: 's.name', price: 's.price', code: 's.code' };
-const FIELDS = ['departmentId', 'name', 'nameRu', 'code', 'price', 'durationMinutes', 'description', 'isActive', 'unit'];
+const FIELDS = ['departmentId', 'name', 'nameRu', 'code', 'price', 'durationMinutes', 'description', 'isActive', 'unit', 'fiscalCode', 'fiscalPackageCode'];
 
 @Injectable()
 export class ServicesService {

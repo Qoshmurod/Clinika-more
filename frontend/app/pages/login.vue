@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { AuthResponse, LoginResponse } from '~/types/api'
+import type { AuthResponse, LoginResponse, TwoFactorChallenge } from '~/types/api'
 
 definePageMeta({ layout: 'auth', public: true, titleKey: 'auth.loginTitle' })
 
@@ -14,30 +14,15 @@ const state = reactive({ login: '', password: '' })
 const showPassword = ref(false)
 const loading = ref(false)
 const errorText = ref('')
-/** Set after a correct super admin password: the second step asks for the code sent to Telegram. */
-const challengeId = ref<string | null>(null)
+/** Set after a correct password of an account with a second step: a code of the authenticator app or from Telegram. */
+const challenge = ref<TwoFactorChallenge | null>(null)
+/** A recovery code is typed instead of the app's code. */
+const recovery = ref(false)
 const code = ref('')
 
 onMounted(() => settings.loadPublic())
 
-function errorMessage(e: unknown): string {
-  const err = e as { code?: string; statusCode?: number; details?: { retryAfterMinutes?: number; attemptsLeft?: number } }
-  switch (err.code) {
-    case 'LOGIN_LOCKED':
-      return t('auth.locked', { minutes: err.details?.retryAfterMinutes ?? 15 })
-    case 'TWO_FACTOR_INVALID':
-      return t('auth.codeInvalid', { left: err.details?.attemptsLeft ?? 0 })
-    case 'TWO_FACTOR_EXPIRED':
-      return t('auth.codeExpired')
-    case 'TWO_FACTOR_SEND_FAILED':
-      return t('auth.codeSendFailed')
-    case 'TOO_MANY_REQUESTS':
-      return t('errors.TOO_MANY_REQUESTS')
-    case 'FORBIDDEN':
-      return t('auth.accountDisabled')
-  }
-  return err.statusCode === 401 ? t('auth.invalidCredentials') : t('errors.NETWORK_ERROR')
-}
+const errorMessage = useTwoFactorError()
 
 async function finish(res: AuthResponse) {
   auth.setSession(res)
@@ -56,8 +41,7 @@ async function submit() {
   try {
     const res = await api.post<LoginResponse>('/auth/login', { login: state.login.trim(), password: state.password }, { toastError: false })
     if ('twoFactorRequired' in res) {
-      challengeId.value = res.challengeId
-      code.value = ''
+      openChallenge(res)
       return
     }
     await finish(res)
@@ -68,16 +52,49 @@ async function submit() {
   }
 }
 
+function openChallenge(res: TwoFactorChallenge) {
+  challenge.value = res
+  recovery.value = false
+  code.value = ''
+}
+
+async function sendToTelegram() {
+  if (!challenge.value) return
+  errorText.value = ''
+  loading.value = true
+  try {
+    openChallenge(await api.post<TwoFactorChallenge>('/auth/login/telegram', { challengeId: challenge.value.challengeId }, { toastError: false }))
+  } catch (e) {
+    errorText.value = errorMessage(e)
+    if ((e as { code?: string }).code === 'TWO_FACTOR_EXPIRED') backToPassword(false)
+  } finally {
+    loading.value = false
+  }
+}
+
+/** A new Telegram code: the password goes again; with an app connected, Telegram has to be asked for once more. */
+async function resend() {
+  await submit()
+  if (challenge.value?.method === 'APP' && challenge.value.telegramAvailable) await sendToTelegram()
+}
+
+function toggleRecovery() {
+  recovery.value = !recovery.value
+  code.value = ''
+  errorText.value = ''
+}
+
 async function verify() {
   errorText.value = ''
-  const digits = code.value.replace(/\D/g, '')
-  if (digits.length !== 6 || !challengeId.value) {
-    errorText.value = t('auth.fillAll')
+  if (!challenge.value) return
+  const typed = recovery.value ? code.value.trim() : code.value.replace(/\D/g, '')
+  if (recovery.value ? !typed : typed.length !== 6) {
+    errorText.value = recovery.value ? t('twoFactor.fillAll') : t('twoFactor.codeRule')
     return
   }
   loading.value = true
   try {
-    const res = await api.post<AuthResponse>('/auth/login/verify', { challengeId: challengeId.value, code: digits }, { toastError: false })
+    const res = await api.post<AuthResponse>('/auth/login/verify', { challengeId: challenge.value.challengeId, code: typed }, { toastError: false })
     await finish(res)
   } catch (e) {
     const err = e as { code?: string }
@@ -90,7 +107,7 @@ async function verify() {
 }
 
 function backToPassword(clearError = true) {
-  challengeId.value = null
+  challenge.value = null
   code.value = ''
   state.password = ''
   if (clearError) errorText.value = ''
@@ -146,7 +163,7 @@ const features = computed(() => [
             <h2 class="text-2xl font-bold tracking-tight text-highlighted">{{ t('auth.welcome') }}</h2>
             <p class="mt-2 text-sm text-muted">{{ t('auth.subtitle') }}</p>
           </div>
-          <form v-if="!challengeId" class="space-y-5" novalidate @submit.prevent="submit">
+          <form v-if="!challenge" class="space-y-5" novalidate @submit.prevent="submit">
             <UFormField :label="t('auth.login')" name="login" required>
               <UInput v-model="state.login" icon="i-lucide-user" size="xl" autocomplete="username" autofocus class="w-full" :placeholder="t('auth.loginPlaceholder')" />
             </UFormField>
@@ -177,26 +194,32 @@ const features = computed(() => [
             <UButton type="submit" size="xl" block class="justify-center" :loading="loading" :label="t('auth.signIn')" trailing-icon="i-lucide-arrow-right" />
           </form>
           <form v-else class="space-y-5" novalidate @submit.prevent="verify">
-            <UAlert color="info" variant="subtle" icon="i-lucide-send" :title="t('auth.codeTitle')" :description="t('auth.codeHint')" />
-            <UFormField :label="t('auth.code')" name="code" required>
+            <UAlert v-if="challenge.method === 'TELEGRAM'" color="info" variant="subtle" icon="i-lucide-send" :title="t('auth.codeTitle')" :description="t('auth.codeHint')" />
+            <UAlert v-else-if="recovery" color="info" variant="subtle" icon="i-lucide-life-buoy" :title="t('twoFactor.recoveryCode')" :description="t('twoFactor.recoveryLoginHint')" />
+            <UAlert v-else color="info" variant="subtle" icon="i-lucide-smartphone" :title="t('twoFactor.loginTitle')" :description="t('twoFactor.loginHint')" />
+            <UFormField :label="recovery ? t('twoFactor.recoveryCode') : t('auth.code')" name="code" required>
               <UInput
+                :key="`${challenge.challengeId}-${recovery}`"
                 v-model="code"
                 icon="i-lucide-key-round"
                 size="xl"
-                inputmode="numeric"
-                autocomplete="one-time-code"
-                maxlength="7"
+                :inputmode="recovery ? 'text' : 'numeric'"
+                :autocomplete="recovery ? 'off' : 'one-time-code'"
+                :maxlength="recovery ? 24 : 7"
                 autofocus
                 class="w-full"
-                placeholder="123456"
+                :placeholder="recovery ? 'XXXX-XXXX-XXXX-XXXX' : '123456'"
               />
             </UFormField>
             <UAlert v-if="errorText" color="error" variant="subtle" icon="i-lucide-circle-alert" :title="errorText" />
             <UButton type="submit" size="xl" block class="justify-center" :loading="loading" :label="t('auth.verify')" trailing-icon="i-lucide-arrow-right" />
             <div class="flex items-center justify-between">
               <UButton color="neutral" variant="link" size="sm" icon="i-lucide-arrow-left" :label="t('auth.backToLogin')" :disabled="loading" @click="backToPassword()" />
-              <UButton color="neutral" variant="link" size="sm" icon="i-lucide-refresh-cw" :label="t('auth.resendCode')" :disabled="loading" @click="submit" />
+              <UButton v-if="challenge.method === 'TELEGRAM'" color="neutral" variant="link" size="sm" icon="i-lucide-refresh-cw" :label="t('auth.resendCode')" :disabled="loading" @click="resend" />
+              <UButton v-else color="neutral" variant="link" size="sm" icon="i-lucide-life-buoy" :label="recovery ? t('twoFactor.useApp') : t('twoFactor.useRecovery')" :disabled="loading" @click="toggleRecovery" />
             </div>
+            <UButton v-if="challenge.telegramAvailable" color="neutral" variant="outline" block class="justify-center" icon="i-lucide-send" :label="t('twoFactor.useTelegram')" :disabled="loading" @click="sendToTelegram" />
+            <p v-if="challenge.method === 'APP'" class="text-center text-xs text-muted">{{ t('twoFactor.lostPhone') }}</p>
           </form>
           <div class="mt-8 flex items-center justify-center gap-2 text-xs text-dimmed">
             <UIcon name="i-lucide-shield-check" class="size-4" />

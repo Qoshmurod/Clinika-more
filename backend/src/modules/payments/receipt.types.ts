@@ -23,4 +23,6 @@ export interface Receipt {
   /** Lab results bot link and its QR (PNG data URL) — set when the bot runs and a service issues a result. */
   telegramBotUrl: string | null;
   telegramQr: string | null;
+  /** Fiscal receipts Payme issued for this payment: the tax authority's page and its QR (PNG data URL). */
+  fiscal: { url: string; qr: string }[];
 }

@@ -130,7 +130,8 @@ bismuth sulfite, Endo), 3 confirmation (Kligler, Simmons citrate, biochemistry).
 - **Marking.** On the «Bosqichlar» tab (`CONTROL_RUNS_ENTER`) the lab marks, per registered test, the last stage done
   (`lab_stage_stops`, one row per ticket service line). An unmarked test counts every stage.
 - **Deduction.** A norm line of stage *s* counts only the tests whose mark is ≥ *s* (`STAGE_REACHED_SQL`). Control runs
-  always count every stage. The per-staff, monthly and yearly reports use the same rule.
+  always count every stage. A test another laboratory does counts only up to its mark, or not at all without one
+  ([lab-referrals.md](lab-referrals.md#reagents)). The per-staff, monthly and yearly reports use the same rule.
 - **Late changes.** Marks are allowed up to 31 days back. Changing or removing an existing mark needs a reason. When the
   day was already deducted, the day is recounted at once: extra use is taken from stock, and use that is no longer due
   first clears the day's shortfall and the rest goes back to stock as an `IN` movement with source `NORM` (reports

@@ -12,6 +12,7 @@ export const AUDIT_MODULES = {
   ORG_CONTRACTS: 'org-contracts',
   GUARANTEE_LETTERS: 'guarantee-letters',
   QUEUES: 'queues',
+  APPOINTMENTS: 'appointments',
   SETTINGS: 'settings',
   REPORTS: 'reports',
   PROFILE: 'profile',
@@ -29,4 +30,8 @@ export const AUDIT_MODULES = {
   FEEDBACK: 'feedback',
   LAB_CONTROL: 'lab-control',
   BRANCHES: 'branches',
+  HYGIENE_TRAINING: 'hygiene-training',
+  LAB_REGISTERS: 'lab-registers',
+  LAB_RUNS: 'lab-runs',
+  MEDICAL_RECORDS: 'medical-records',
 } as const;

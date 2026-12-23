@@ -18,7 +18,7 @@ Authorization is enforced **on the backend** by global guards (the frontend guar
 
 | Type | Meaning |
 |---|---|
-| `SUPER_ADMIN` | Owner of the system. Implicitly holds all 55 permissions and may grant all of them. Only a super admin manages other super admins, roles, direct grants (with "can grant"), password resets, reopening a closed day and settings. At least one active super admin must remain. Invisible to everyone else (see [Super admin visibility](#super-admin-visibility)). |
+| `SUPER_ADMIN` | Owner of the system. Implicitly holds all 66 permissions and may grant all of them. Only a super admin manages other super admins, roles, direct grants (with "can grant"), password resets, reopening a closed day and settings. At least one active super admin must remain. Invisible to everyone else (see [Super admin visibility](#super-admin-visibility)). |
 | `STAFF` | Office employee (registrar, cashier, manager …). Has **no** access by itself: permissions come from one custom role plus optional direct grants. |
 | `DOCTOR` | Doctor cabinet (own profile, own queue, availability). Can *also* get a role and grants (for example report access). The ownership checks (own queue, own patients) are skipped when the doctor holds `PATIENTS_VIEW` (patients) or `APPOINTMENTS_VIEW` / `APPOINTMENTS_MANAGE` (queue). |
 | `KIOSK` | Touchscreen device. Never has permissions and cannot be given a role or grants. |
@@ -41,7 +41,7 @@ Role names are unique case-insensitively. Presets are created by the `RolesPermi
 
 ## Permission catalog
 
-The 55 codes live in code (`backend/src/common/permissions/permissions.catalog.ts`); the database stores them as `varchar` and every read is filtered through the catalog. The frontend reads the catalog (with uz/ru labels) from `GET /permissions/catalog`.
+The 66 codes live in code (`backend/src/common/permissions/permissions.catalog.ts`); the database stores them as `varchar` and every read is filtered through the catalog. The frontend reads the catalog (with uz/ru labels) from `GET /permissions/catalog`.
 
 | Section | Code | Meaning |
 |---|---|---|
@@ -59,8 +59,11 @@ The 55 codes live in code (`backend/src/common/permissions/permissions.catalog.t
 | Patients | `PATIENTS_NAME_EDIT` | Edit patient data (`PATCH /patients/:id`) |
 | Patients | `PATIENTS_DELETE` | Delete a patient without history |
 | Patients | `PATIENTS_IMPORT` | Bulk import from Excel/CSV |
-| Reception | `APPOINTMENTS_VIEW` | Queue lists, kiosk inbox, realtime queue/kiosk events |
-| Reception | `APPOINTMENTS_MANAGE` | Claim/cancel kiosk requests; call/skip/requeue/cancel/transfer tickets (start/complete of a visit stay with the ticket's doctor or the super admin) |
+| Medical records | `MEDICAL_RECORDS_VIEW` | Signed visit notes of the departments of the role / account (see [medical-records.md](medical-records.md)) |
+| Medical records | `MEDICAL_RECORDS_VIEW_ALL` | Signed visit notes of every department |
+| Medical records | `MEDICAL_TEMPLATES_MANAGE` | Text templates of visit notes; gives no access to records |
+| Reception | `APPOINTMENTS_VIEW` | Queue lists, appointments, kiosk inbox, realtime queue/kiosk events |
+| Reception | `APPOINTMENTS_MANAGE` | Book, move and cancel appointments; claim/cancel kiosk requests; call/skip/requeue/cancel/transfer tickets (start/complete of a visit stay with the ticket's doctor or the super admin) |
 | Services & doctors | `SERVICES_VIEW` | Show the services pages in the UI (reading services/departments is open to everyone in the API) |
 | Services & doctors | `SERVICES_MANAGE` | Create/edit/deactivate departments and services, doctor assignment, price history |
 | Services & doctors | `DOCTORS_VIEW` | View doctors |
@@ -146,6 +149,11 @@ No permission code opens these (`@Roles(SUPER_ADMIN)` or a check in the service)
 | `POST/PATCH/DELETE /departments`, `POST/PATCH/DELETE /services`, `PUT /services/:id/doctors`, `GET /services/:id/price-history` | `SERVICES_MANAGE` |
 | `GET /patients`, `GET /patients/check-duplicates` | `PATIENTS_VIEW` |
 | `GET /patients/:id`, `GET /patients/:id/history` | `DOCTOR` (own-queue patients) or `PATIENTS_VIEW` |
+| `GET /medical-records/patients/:id` | `DOCTOR` (own-queue patients) or `MEDICAL_RECORDS_VIEW` or `MEDICAL_RECORDS_VIEW_ALL` |
+| `GET /medical-records/visits/:id/summary` | same, signed notes the user may read |
+| `GET /medical-records/templates` | `DOCTOR` or `MEDICAL_TEMPLATES_MANAGE` |
+| `POST/PUT/DELETE /medical-records/templates` | `MEDICAL_TEMPLATES_MANAGE` |
+| other `/medical-records/*` | `DOCTOR` (own visits) |
 | `POST /patients` | `PATIENTS_CREATE` |
 | `PATCH /patients/:id` | `PATIENTS_NAME_EDIT` |
 | `DELETE /patients/:id` | `PATIENTS_DELETE` |
@@ -240,3 +248,14 @@ With `NODE_ENV=production` the seeded accounts get `mustChangePassword = true`: 
 * Refresh rotation on every use; re-using an already rotated refresh token revokes **all** sessions of that user.
 * Password change / reset / deactivation revokes refresh tokens.
 * Every login attempt (success and failure, with reason) is stored in `login_history`; logout stamps `logout_at`.
+
+### Two-factor sign-in
+
+* Every staff account can connect an authenticator app (TOTP, RFC 6238) in Profile → Security. Kiosk and TV are never asked.
+* A super admin chooses in Settings which account types or roles **must** use it. Nothing is mandatory by default. A person who must but has not connected an app can only connect it, change the password or sign out; this is enforced by the API, not only by the pages.
+* The super admin's Telegram code keeps working and counts as their second step.
+* A code works once, one 30-second step of clock difference either way is accepted. Wrong codes count into the same lockout as wrong passwords; after 20 wrong app codes in 24 hours only recovery codes are accepted.
+* Ten recovery codes are shown once and stored hashed; each works once.
+* Connecting or resetting an app ends the person's other sessions, including access tokens already issued.
+* A super admin resets another person's app on the Staff page. All of these actions are in the audit log.
+* Secrets are encrypted with `TWO_FACTOR_ENCRYPTION_KEY`, or with a key derived from `JWT_REFRESH_SECRET` when it is empty.

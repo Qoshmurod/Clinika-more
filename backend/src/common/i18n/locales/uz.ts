@@ -84,6 +84,7 @@ export const uz = {
   'receipt.method': 'To\'lov turi:',
   'receipt.contract': 'Shartnoma:',
   'receipt.cashier': 'Kassir:',
+  'receipt.fiscal': 'Fiskal chek',
   'receipt.telegram': 'Tahlil natijalarini Telegramda oling',
   'receipt.ticketNumber': 'NAVBAT RAQAMI',
   'receipt.room': 'XONA',

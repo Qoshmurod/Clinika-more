@@ -3,7 +3,7 @@
 # Run as root inside the cloned repository:
 #   sudo bash deploy/install.sh                                   # http://SERVER_IP
 #   sudo bash deploy/install.sh clinic.example.uz admin@mail.uz   # https://clinic.example.uz
-# Switches (tests / manual setups): SKIP_DOCKER_INSTALL=1 SKIP_NGINX=1 SKIP_AUTO_UPDATE=1 SKIP_START=1 SKIP_SWAP=1
+# Switches (tests / manual setups): SKIP_DOCKER_INSTALL=1 SKIP_NGINX=1 SKIP_AUTO_UPDATE=1 SKIP_JOBS=1 SKIP_START=1 SKIP_SWAP=1
 #   PUBLIC_IP=1.2.3.4   address used when no domain is given (default: first address of `hostname -I`)
 #   TIMEZONE=Asia/Tashkent   clinic time zone (also the zone of the nightly UPDATE_TIME)
 #   ADMIN_FILE=/root/clinika-admin.txt   where the generated logins/passwords are stored (mode 600)
@@ -186,7 +186,7 @@ if [ "${SKIP_NGINX:-0}" != "1" ]; then
   fi
 fi
 
-echo "==> 6/7 Avto-yangilanish agenti"
+echo "==> 6/7 Avto-yangilanish, zaxira va kuzatuv"
 if [ "${SKIP_AUTO_UPDATE:-0}" != "1" ]; then
   APP_DIR="$(pwd)"
   git config --global --get-all safe.directory 2>/dev/null | grep -qxF "$APP_DIR" || git config --global --add safe.directory "$APP_DIR" 2>/dev/null || true
@@ -202,6 +202,11 @@ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 CRON
   chmod 644 /etc/cron.d/clinika-auto-update
   bash deploy/auto-update.sh check || true
+fi
+if [ "${SKIP_JOBS:-0}" != "1" ]; then
+  echo "    Zaxira va kuzatuv"
+  # The app itself already works: a problem here must not look like a failed install.
+  bash deploy/setup-jobs.sh || echo "OGOHLANTIRISH: zaxira va kuzatuv yoqilmadi, keyinroq: sudo bash deploy/setup-jobs.sh"
 fi
 
 echo "==> 7/7 Tayyor"

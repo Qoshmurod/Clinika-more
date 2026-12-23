@@ -8,7 +8,7 @@ import { ReqMeta } from '../../common/decorators/request-meta.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { sendFile } from '../../common/files/file-response.util';
 import { AuthUser, RequestMeta } from '../../common/types/auth.types';
-import { CreateLabReportDto, LabReportQueryDto, ReasonDto, SaveLabReportDto } from './dto/lab-report.dto';
+import { CreateLabReportDto, LabReportQueryDto, ReasonDto, SaveLabReportDto, SubmitLabReportDto } from './dto/lab-report.dto';
 import { LabReportsService } from './lab-reports.service';
 import { LabWorkloadService } from './lab-workload.service';
 import { LabSampleSummaryQueryDto } from '../lab-samples/dto/lab-sample.dto';
@@ -56,6 +56,18 @@ export class LabReportsController {
     return sendFile(res, await this.reports.previewPdf(id, user));
   }
 
+  @Get(':id/preliminaries/:preliminaryId/pdf')
+  @ApiProduces('application/pdf')
+  @ApiOperation({ summary: 'A preliminary result as issued. 409 RESULT_UNPAID' })
+  async preliminaryPdf(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('preliminaryId', ParseUUIDPipe) preliminaryId: string,
+    @CurrentUser() user: AuthUser,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<StreamableFile> {
+    return sendFile(res, await this.reports.preliminaryPdf(id, preliminaryId, user));
+  }
+
   @Post()
   @Roles(Role.DOCTOR)
   @Permissions('LAB_REPORTS_ENTER')
@@ -75,9 +87,9 @@ export class LabReportsController {
   @Post(':id/submit')
   @Roles(Role.DOCTOR)
   @Permissions('LAB_REPORTS_ENTER')
-  @ApiOperation({ summary: 'Send to the lab head. Empty rows are dropped. 400 REPORT_EMPTY' })
-  submit(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser, @ReqMeta() meta: RequestMeta) {
-    return this.reports.submit(id, user, meta);
+  @ApiOperation({ summary: 'Send to the lab head, as final (empty rows are dropped) or preliminary. 400 REPORT_EMPTY, SENSITIVITY_INCOMPLETE' })
+  submit(@Param('id', ParseUUIDPipe) id: string, @Body() dto: SubmitLabReportDto, @CurrentUser() user: AuthUser, @ReqMeta() meta: RequestMeta) {
+    return this.reports.submit(id, dto, user, meta);
   }
 
   @Post(':id/return')
@@ -91,7 +103,7 @@ export class LabReportsController {
   @Post(':id/approve')
   @Roles()
   @Permissions('LAB_REPORTS_APPROVE')
-  @ApiOperation({ summary: 'Lab head: approve → PDF with QR, the patient bot delivers it. 403 SAME_PERSON' })
+  @ApiOperation({ summary: 'Lab head: approve → PDF with QR, the patient bot delivers it. A preliminary result is stored for the staff only and the report is a draft again. 403 SAME_PERSON' })
   approve(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser, @ReqMeta() meta: RequestMeta) {
     return this.reports.approve(id, user, meta);
   }
@@ -107,7 +119,7 @@ export class LabReportsController {
   @Delete(':id')
   @Roles(Role.DOCTOR)
   @Permissions('LAB_REPORTS_ENTER')
-  @ApiOperation({ summary: 'Delete a draft' })
+  @ApiOperation({ summary: 'Delete a draft. 409 PRELIMINARY_ISSUED' })
   remove(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser, @ReqMeta() meta: RequestMeta) {
     return this.reports.remove(id, user, meta);
   }

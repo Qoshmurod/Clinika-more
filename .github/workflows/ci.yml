@@ -18,6 +18,14 @@ jobs:
   backend:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: ci-only
+        ports: ["127.0.0.1:5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 20
     defaults:
       run:
         working-directory: backend
@@ -35,6 +43,13 @@ jobs:
         run: npx jest --ci
       - name: Build
         run: npm run build
+      - name: Old data still moves without loss
+        run: bash ../deploy/test/move-old-data.test.sh
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: postgres
+          PGPASSWORD: ci-only
+          PG_DUMP: docker exec ${{ job.services.postgres.id }} pg_dump -U postgres
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
 
@@ -75,6 +90,18 @@ jobs:
       LOGIN_THROTTLE_LIMIT: 100000
       SEED_DEMO_DATA: 'true'
       UPDATE_STATE_DIR: /tmp/no-update-agent
+      # Test keys of the payment and SMS suites: they answer to a fake gateway inside the job
+      PAYME_MERCHANT_ID: m1
+      PAYME_TEST_KEY: payme-test
+      PAYME_TEST_MODE: 'true'
+      CLICK_MERCHANT_ID: '1'
+      CLICK_SERVICE_ID: '22'
+      CLICK_SECRET_KEY: click-test
+      ESKIZ_URL: http://127.0.0.1:4999
+      ESKIZ_EMAIL: a@b.c
+      ESKIZ_PASSWORD: x
+      SMS_TEST_MODE: 'false'
+      SMS_DELAY_SECONDS: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -106,8 +133,6 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: Update agent tests
-        run: bash deploy/test/auto-update.test.sh
       - name: README quick start
         run: |
           cp .env.example .env
@@ -153,3 +178,13 @@ jobs:
       - name: Audit production dependencies (report only)
         continue-on-error: true
         run: npm audit --omit=dev --audit-level=high
+
+  deploy-scripts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Backup, restore and monitoring
+        run: bash deploy/test/ops.test.sh
+      - name: Update agent
+        run: bash deploy/test/auto-update.test.sh

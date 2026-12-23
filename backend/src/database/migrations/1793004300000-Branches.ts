@@ -1,5 +1,5 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
-import { APP_DB_ROLE, BRANCH_JOURNALS, BRANCH_TABLES } from '../reference/branch-tables';
+import { APP_DB_ROLE, BRANCH_JOURNALS, FIRST_BRANCH_TABLES } from '../reference/branch-tables';
 import { UZ_REGIONS } from '../reference/uz-regions';
 
 /** Holders of these codes edit data shared by every branch, so they stay in the head office (they see everything today). */
@@ -27,7 +27,7 @@ export class Branches1793004300000 implements MigrationInterface {
     await this.createFunctions(q);
     await this.addUserBranch(q, mainId);
 
-    for (const { table, parents } of BRANCH_TABLES) {
+    for (const { table, parents } of FIRST_BRANCH_TABLES) {
       // A constant default fills existing rows without rewriting the table
       await q.query(`ALTER TABLE "${table}" ADD COLUMN "branch_id" uuid NOT NULL DEFAULT '${mainId}'`);
       await q.query(`ALTER TABLE "${table}" ALTER COLUMN "branch_id" SET DEFAULT app_default_branch()`);
@@ -242,12 +242,12 @@ export class Branches1793004300000 implements MigrationInterface {
     )) as { name: string }[];
     await q.query(`ALTER TABLE "queue_counters" DROP CONSTRAINT "${name}", ADD CONSTRAINT "${name}" PRIMARY KEY ("queue_date", "prefix")`);
     await q.query('ALTER TABLE "reagent_norm_stages" DROP CONSTRAINT "pk_reagent_norm_stages", ADD CONSTRAINT "pk_reagent_norm_stages" PRIMARY KEY ("service_id", "position")');
-    for (const table of [...BRANCH_TABLES.map((t) => t.table), ...BRANCH_JOURNALS]) {
+    for (const table of [...FIRST_BRANCH_TABLES.map((t) => t.table), ...BRANCH_JOURNALS]) {
       await q.query(`DROP TRIGGER "trg_${table}_branch" ON "${table}"`);
     }
     await q.query('DROP POLICY "head_office_names" ON "users"');
     await q.query('ALTER TABLE "users" DROP CONSTRAINT "chk_users_branch"');
-    for (const table of [...BRANCH_TABLES.map((t) => t.table), ...BRANCH_JOURNALS, 'users']) {
+    for (const table of [...FIRST_BRANCH_TABLES.map((t) => t.table), ...BRANCH_JOURNALS, 'users']) {
       await q.query(`DROP POLICY "branch_scope" ON "${table}"`);
       await q.query(`ALTER TABLE "${table}" NO FORCE ROW LEVEL SECURITY`);
       await q.query(`ALTER TABLE "${table}" DISABLE ROW LEVEL SECURITY`);

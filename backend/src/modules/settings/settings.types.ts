@@ -55,6 +55,10 @@ export interface SystemSettings {
   resultsRequirePayment: boolean;
   /** Instant Telegram message (security chat) on a refund, cancel, delete or price cut of a payment, and on a result revoke or delete. */
   suspiciousActionAlerts: boolean;
+  /** The security chat is told about a critical result: visit number and a link, no name, test or value. */
+  criticalResultTelegram: boolean;
+  /** An entry of the disposal log has to be confirmed by a second person. */
+  disposalNeedsConfirmation: boolean;
   /** Analyzer reconciliation: runs not covered by registered tests that are still tolerated per day (0 = any gap alerts). */
   analyzerGapTolerance: number;
   /** Stock count: a shortage above this share of the system stock (percent) alerts the security chat. */
@@ -64,6 +68,14 @@ export interface SystemSettings {
    * approver, and no manual "used" movements for reagents that have a consumption norm.
    */
   reagentTwoPersonControl: boolean;
+  /** SMS "your result is ready" to patients the Telegram bot did not reach. Works only while SMS is configured. */
+  smsResultReady: boolean;
+  /** {clinic} and {phone} are filled in. It must not name the test or the result. Empty = the default text. */
+  smsResultText: string;
+  /** SMS reminder a day before a booked visit. */
+  smsAppointmentReminder: boolean;
+  /** {clinic}, {phone}, {date} and {time} are filled in. Empty = the default text. */
+  smsReminderText: string;
   /** Accreditation certificate of the laboratory, printed on test protocols. Empty = not printed. */
   labAccreditation: string;
   /** Clinic details printed on organization contract documents (acts, invoices, reconciliation acts). */
@@ -121,9 +133,15 @@ export const DEFAULT_SETTINGS: SystemSettings = {
   feedbackEnabled: true,
   resultsRequirePayment: true,
   suspiciousActionAlerts: true,
+  criticalResultTelegram: true,
+  disposalNeedsConfirmation: false,
   analyzerGapTolerance: 0,
   inventoryGapAlertPercent: 2,
   reagentTwoPersonControl: true,
+  smsResultReady: true,
+  smsResultText: '{clinic}: natijangiz tayyor. Klinikadan olishingiz mumkin. Tel: {phone}',
+  smsAppointmentReminder: true,
+  smsReminderText: '{clinic}: siz {date} kuni soat {time} ga yozilgansiz. Kela olmasangiz, xabar bering: {phone}',
   labAccreditation: '',
   requisites: { legalName: '', taxId: '', bankName: '', bankAccount: '', bankMfo: '', oked: '', directorName: '', accountantName: '', vatPercent: 0 },
 };

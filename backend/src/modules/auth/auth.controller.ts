@@ -3,6 +3,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import { AllowWithoutPasswordChange } from '../../common/decorators/allow-password-change.decorator';
+import { AllowWithoutTwoFactor } from '../../common/decorators/allow-two-factor-setup.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { AnyBranch, SystemScope } from '../../common/branch-scope/branch.decorators';
 import { Public } from '../../common/decorators/public.decorator';
@@ -14,17 +15,17 @@ import { AuthResult, AuthService, TwoFactorChallenge } from './auth.service';
 import { clearRefreshCookie, readRefreshCookie, setRefreshCookie } from './domain/refresh-cookie';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { LoginDto } from './dto/login.dto';
-import { VerifyCodeDto } from './dto/verify-code.dto';
+import { TelegramCodeDto, VerifyCodeDto } from './dto/verify-code.dto';
 import { LogoutDto, RefreshTokenDto } from './dto/refresh-token.dto';
 
 const throttle = buildConfig().throttle;
-const LOGIN_THROTTLE = { default: { limit: throttle.loginLimit, ttl: throttle.ttlSeconds * 1000 } };
+export const LOGIN_THROTTLE = { default: { limit: throttle.loginLimit, ttl: throttle.ttlSeconds * 1000 } };
 const REFRESH_TTL_SECONDS = durationToSeconds(buildConfig().jwt.refreshExpiresIn);
 
 /** Tokens as the browser gets them: the refresh token goes into the httpOnly cookie, never into the JSON body. */
-type SessionView = Omit<AuthResult, 'refreshToken'>;
+export type SessionView = Omit<AuthResult, 'refreshToken'>;
 
-const toSession = (req: Request, res: Response, result: AuthResult): SessionView => {
+export const toSession = (req: Request, res: Response, result: AuthResult): SessionView => {
   const { refreshToken, ...session } = result;
   setRefreshCookie(req, res, refreshToken, REFRESH_TTL_SECONDS);
   return session;
@@ -44,7 +45,7 @@ export class AuthController {
   @Throttle(LOGIN_THROTTLE)
   @Post('login')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Login with login/password → tokens, or a Telegram code challenge for the super admin' })
+  @ApiOperation({ summary: 'Login with login/password → tokens, or a challenge when the account has a second step' })
   async login(
     @Body() dto: LoginDto,
     @ReqMeta() meta: RequestMeta,
@@ -60,7 +61,7 @@ export class AuthController {
   @Throttle(LOGIN_THROTTLE)
   @Post('login/verify')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Super admin: the code sent to Telegram → access + refresh tokens' })
+  @ApiOperation({ summary: 'Code of the authenticator app, recovery code or Telegram code → access + refresh tokens' })
   async verify(
     @Body() dto: VerifyCodeDto,
     @ReqMeta() meta: RequestMeta,
@@ -68,6 +69,16 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<SessionView> {
     return toSession(req, res, await this.auth.verifyCode(dto, meta));
+  }
+
+  @Public()
+  @SystemScope()
+  @Throttle(LOGIN_THROTTLE)
+  @Post('login/telegram')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Super admin without the phone at hand: send a Telegram code instead of the app code' })
+  telegram(@Body() dto: TelegramCodeDto, @ReqMeta() meta: RequestMeta): Promise<TwoFactorChallenge> {
+    return this.auth.telegramInstead(dto.challengeId, meta);
   }
 
   @Public()
@@ -105,6 +116,7 @@ export class AuthController {
 
   @ApiBearerAuth()
   @AllowWithoutPasswordChange()
+  @AllowWithoutTwoFactor()
   @Post('logout')
   @HttpCode(HttpStatus.OK)
   logout(
@@ -121,6 +133,7 @@ export class AuthController {
 
   @ApiBearerAuth()
   @AllowWithoutPasswordChange()
+  @AllowWithoutTwoFactor()
   @Get('me')
   me(@CurrentUser() user: AuthUser) {
     return this.auth.me(user.id);
@@ -128,6 +141,7 @@ export class AuthController {
 
   @ApiBearerAuth()
   @AllowWithoutPasswordChange()
+  @AllowWithoutTwoFactor()
   @Post('change-password')
   @HttpCode(HttpStatus.OK)
   changePassword(@CurrentUser() user: AuthUser, @Body() dto: ChangePasswordDto, @ReqMeta() meta: RequestMeta) {

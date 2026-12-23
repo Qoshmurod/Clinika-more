@@ -56,6 +56,16 @@ async function load() {
 }
 watch(() => props.paymentId, load, { immediate: true })
 
+/** An online payment arrived or was returned while this card is open: refresh without the loading skeleton. */
+async function refreshQuietly() {
+  const id = props.paymentId
+  if (!id) return
+  const fresh = await api.get<Payment>(`/payments/${id}`).catch(() => null)
+  if (!fresh || props.paymentId !== id) return
+  payment.value = fresh
+  receipt.value = null
+}
+
 async function showReceipt() {
   if (!payment.value) return
   view.value = 'receipt'
@@ -290,6 +300,8 @@ const canContractPay = computed(
             </div>
           </div>
         </div>
+
+        <OnlinePaymentPanel :payment-id="payment.id" @changed="refreshQuietly" />
 
         <div v-if="payment.transactions?.length">
           <h4 class="mb-2 text-sm font-semibold text-highlighted">{{ t('payments.transactions') }}</h4>

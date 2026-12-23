@@ -1,4 +1,4 @@
-import { ForbiddenException, HttpException, HttpStatus, Injectable, Logger, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, HttpException, HttpStatus, Injectable, Logger, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -19,6 +19,7 @@ import { ChangePasswordDto } from './dto/change-password.dto';
 import { LoginDto } from './dto/login.dto';
 import { VerifyCodeDto } from './dto/verify-code.dto';
 import {
+  APP_CODE_LOCK,
   codeHash,
   COUNTED_FAILURES,
   LOCKOUT,
@@ -29,7 +30,9 @@ import {
   sameHash,
   TWO_FACTOR,
 } from './domain/login-security';
-import { LoginChallenge } from './entities/login-challenge.entity';
+import { LoginChallenge, LoginChallengeMethod } from './entities/login-challenge.entity';
+import { CodeCheck, TwoFactorService, TwoFactorSetup, TwoFactorStatus } from '../two-factor/two-factor.service';
+import { UserTwoFactor } from '../two-factor/entities/two-factor.entities';
 import { TelegramNotifier } from '../../common/notifications/telegram-notifier';
 import { RefreshToken } from './entities/refresh-token.entity';
 import { PasswordService } from '../../common/security/password.service';
@@ -42,11 +45,14 @@ export interface AuthResult {
   user: UserView;
 }
 
-/** Returned by /auth/login instead of tokens when the super admin must enter the code sent to Telegram. */
+/** Returned by /auth/login instead of tokens when a code is needed: from the authenticator app or from Telegram. */
 export interface TwoFactorChallenge {
   twoFactorRequired: true;
   challengeId: string;
   expiresIn: number;
+  method: LoginChallengeMethod;
+  /** APP only: the super admin may ask for a Telegram code instead. */
+  telegramAvailable: boolean;
 }
 
 const sha256 = (value: string): string => createHash('sha256').update(value).digest('hex');
@@ -59,6 +65,11 @@ const FAILURE = {
   BAD_CODE: 'INVALID_2FA_CODE',
   LOCKED: 'LOCKED',
 } as const;
+
+type StepCheck = CodeCheck | { ok: true; by: 'TELEGRAM' };
+
+/** Ending of the audit text of a login. */
+const SIGNED_IN_WITH = { APP: ' with an authenticator code', RECOVERY: ' with a recovery code', TELEGRAM: ' with a Telegram code' } as const;
 
 @Injectable()
 export class AuthService {
@@ -78,6 +89,7 @@ export class AuthService {
     @InjectRepository(LoginChallenge) private readonly challenges: Repository<LoginChallenge>,
     private readonly telegram: TelegramNotifier,
     private readonly branches: BranchDirectory,
+    private readonly twoFactor: TwoFactorService,
   ) {
     this.cfg = config.getOrThrow<AppConfig>('app');
   }
@@ -110,17 +122,31 @@ export class AuthService {
       throw new UnauthorizedException('Invalid login or password');
     }
 
-    if (user.role === Role.SUPER_ADMIN && this.telegram.twoFactorEnabled) {
-      return this.startChallenge(user, meta);
-    }
+    if ((await this.twoFactor.state(user)).enabled) return this.startAppChallenge(user, meta);
+    if (this.telegramCodeFor(user)) return this.startChallenge(user, meta);
     return this.completeLogin(user, login, meta);
   }
 
-  /** Second step of the super admin login: the code from Telegram → tokens. */
+  private telegramCodeFor(user: User): boolean {
+    return user.role === Role.SUPER_ADMIN && this.telegram.twoFactorEnabled;
+  }
+
+  /** The super admin asks for a Telegram code instead of the app's (phone lost, clock wrong). The password was checked already. */
+  async telegramInstead(challengeId: string, meta: RequestMeta): Promise<TwoFactorChallenge> {
+    const found = await this.challenges.findOne({ where: { id: challengeId, method: 'APP' } });
+    const open = found && !found.usedAt && found.expiresAt.getTime() > Date.now() && found.attempts < TWO_FACTOR.MAX_ATTEMPTS;
+    const user = open ? await this.users.findOne({ where: { id: found.userId } }) : null;
+    if (!user || user.status !== UserStatus.ACTIVE || !this.telegramCodeFor(user)) {
+      throw new UnauthorizedException({ code: 'TWO_FACTOR_EXPIRED', message: 'The login code has expired. Sign in again.' });
+    }
+    await this.assertNotLocked(user.login.toLowerCase(), meta);
+    return this.startChallenge(user, meta);
+  }
+
+  /** Second step of the login: a code of the app, a recovery code or the code from Telegram → tokens. */
   async verifyCode(dto: VerifyCodeDto, meta: RequestMeta): Promise<AuthResult> {
     const expired = () =>
       new UnauthorizedException({ code: 'TWO_FACTOR_EXPIRED', message: 'The login code has expired. Sign in again.' });
-    const code = parseCode(dto.code);
     const found = await this.challenges.findOne({ where: { id: dto.challengeId } });
     if (!found || found.usedAt || found.expiresAt.getTime() <= Date.now() || found.attempts >= TWO_FACTOR.MAX_ATTEMPTS) {
       throw expired();
@@ -144,27 +170,64 @@ export class AuthService {
     if (!counted.affected) throw expired();
     const attempts = Number((counted.raw as Array<{ attempts: number }>)[0]?.attempts ?? TWO_FACTOR.MAX_ATTEMPTS);
 
-    if (!code || !sameHash(found.codeHash, codeHash(found.id, code))) {
+    const check = found.method === 'APP' ? await this.checkAppCode(user, dto.code) : this.checkTelegramCode(found, dto.code);
+    if (!check.ok) {
       const attemptsLeft = TWO_FACTOR.MAX_ATTEMPTS - attempts;
       if (attemptsLeft <= 0) await this.challenges.update(found.id, { usedAt: new Date() });
       await this.recordFailure(login, user, FAILURE.BAD_CODE, meta);
       await this.lockIfLimitReached(login, user, meta);
       if (attemptsLeft <= 0) throw expired();
-      throw new UnauthorizedException({
-        code: 'TWO_FACTOR_INVALID',
-        message: 'Wrong login code',
-        details: { attemptsLeft },
-      });
+      throw new UnauthorizedException({ ...this.codeError(check), details: { attemptsLeft } });
     }
 
     // One use only, even if two correct requests race.
     const used = await this.challenges.update({ id: found.id, usedAt: IsNull() }, { usedAt: new Date() });
     if (!used.affected) throw expired();
     if (user.status !== UserStatus.ACTIVE) throw new UnauthorizedException('Account is disabled. Contact the administrator.');
-    return this.completeLogin(user, login, meta);
+    return this.completeLogin(user, login, meta, SIGNED_IN_WITH[check.by]);
   }
 
-  private async completeLogin(user: User, login: string, meta: RequestMeta): Promise<AuthResult> {
+  private checkTelegramCode(challenge: LoginChallenge, input: string): StepCheck {
+    const code = parseCode(input);
+    return code && challenge.codeHash && sameHash(challenge.codeHash, codeHash(challenge.id, code)) ? { ok: true, by: 'TELEGRAM' } : { ok: false, reused: false };
+  }
+
+  /** After too many wrong app codes in a day only recovery codes are still accepted (see APP_CODE_LOCK). */
+  private async checkAppCode(user: User, input: string): Promise<StepCheck> {
+    const until = await this.appCodeLock(user);
+    if (until && parseCode(input)) {
+      throw new HttpException(
+        {
+          code: 'TWO_FACTOR_LOCKED',
+          message: 'Too many wrong codes today. Use a recovery code or ask the administrator.',
+          details: { retryAfterMinutes: minutesLeft(until) },
+        },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+    return this.twoFactor.use(user.id, input, { appCodes: !until });
+  }
+
+  private codeError(check: { reused: boolean }): { code: string; message: string } {
+    return check.reused
+      ? { code: 'TWO_FACTOR_REUSED', message: 'This code was already used. Wait for the next one.' }
+      : { code: 'TWO_FACTOR_INVALID', message: 'Wrong login code' };
+  }
+
+  private async appCodeLock(user: User): Promise<Date | null> {
+    const row = await this.users.manager.getRepository(UserTwoFactor).findOne({ where: { userId: user.id } });
+    // A reset, a newly connected app or a new password starts the count again
+    const since = Math.max(Date.now() - APP_CODE_LOCK.WINDOW_MINUTES * 60_000, row?.sessionsEndedAt?.getTime() ?? 0, user.passwordChangedAt?.getTime() ?? 0);
+    const failures = await this.loginHistory.recentFailures({
+      login: user.login.toLowerCase(),
+      reasons: APP_CODE_LOCK.REASONS,
+      since: new Date(since),
+      limit: APP_CODE_LOCK.MAX,
+    });
+    return lockedUntil(failures, APP_CODE_LOCK.MAX, APP_CODE_LOCK.WINDOW_MINUTES);
+  }
+
+  private async completeLogin(user: User, login: string, meta: RequestMeta, how = ''): Promise<AuthResult> {
     if (user.branchId && !(await this.branches.byId(user.branchId))?.isActive) {
       throw new ForbiddenException({ code: ERROR_CODES.BRANCH_INACTIVE, message: 'Your branch is closed. Contact the head office.' });
     }
@@ -182,7 +245,7 @@ export class AuthService {
       module: AUDIT_MODULES.AUTH,
       entity: 'User',
       entityId: user.id,
-      description: `${user.login} logged in`,
+      description: `${user.login} logged in${how}`,
       meta,
     });
     return this.issueTokens(user.id, history.id, meta);
@@ -275,6 +338,7 @@ export class AuthService {
     await this.challenges.insert({
       id,
       userId: user.id,
+      method: 'TELEGRAM',
       codeHash: codeHash(id, code),
       expiresAt: new Date(Date.now() + TWO_FACTOR.TTL_SECONDS * 1000),
       ip: meta.ip,
@@ -303,7 +367,98 @@ export class AuthService {
       description: `${user.login}: password accepted, login code sent to Telegram`,
       meta,
     });
-    return { twoFactorRequired: true, challengeId: id, expiresIn: TWO_FACTOR.TTL_SECONDS };
+    return { twoFactorRequired: true, challengeId: id, expiresIn: TWO_FACTOR.TTL_SECONDS, method: 'TELEGRAM', telegramAvailable: false };
+  }
+
+  private async startAppChallenge(user: User, meta: RequestMeta): Promise<TwoFactorChallenge> {
+    await this.challenges.update({ userId: user.id, usedAt: IsNull(), expiresAt: MoreThan(new Date()) }, { usedAt: new Date() });
+    const id = randomUUID();
+    await this.challenges.insert({
+      id,
+      userId: user.id,
+      method: 'APP',
+      codeHash: null,
+      expiresAt: new Date(Date.now() + TWO_FACTOR.TTL_SECONDS * 1000),
+      ip: meta.ip,
+    });
+    return {
+      twoFactorRequired: true,
+      challengeId: id,
+      expiresIn: TWO_FACTOR.TTL_SECONDS,
+      method: 'APP',
+      telegramAvailable: this.telegramCodeFor(user),
+    };
+  }
+
+  // ─── Authenticator app of the signed-in person ───
+
+  async twoFactorStatus(authUser: AuthUser): Promise<TwoFactorStatus> {
+    return this.twoFactor.status(await this.accountOf(authUser));
+  }
+
+  /** The password, and the current code when an app is already connected, so that an unattended screen is not enough. */
+  async startTwoFactor(authUser: AuthUser, password: string, code: string | undefined, meta: RequestMeta): Promise<TwoFactorSetup> {
+    const user = await this.reauthenticate(authUser, password, code, meta);
+    return this.twoFactor.start(user);
+  }
+
+  /** Connects the app. All sessions end; this one continues with the new tokens. */
+  async enableTwoFactor(
+    authUser: AuthUser,
+    code: string,
+    refreshToken: string | undefined,
+    meta: RequestMeta,
+  ): Promise<{ session: AuthResult; recoveryCodes: string[] }> {
+    const user = await this.accountOf(authUser);
+    const current = refreshToken ? await this.tokens.findOne({ where: { tokenHash: sha256(refreshToken), userId: user.id } }) : null;
+    const recoveryCodes = await this.twoFactor.enable(user, code, meta);
+    return { session: await this.issueTokens(user.id, current?.loginHistoryId ?? null, meta), recoveryCodes };
+  }
+
+  async renewRecoveryCodes(authUser: AuthUser, password: string, code: string, meta: RequestMeta): Promise<{ recoveryCodes: string[] }> {
+    await this.reauthenticate(authUser, password, code, meta);
+    return { recoveryCodes: await this.twoFactor.newRecoveryCodes(authUser, meta) };
+  }
+
+  async disableTwoFactor(authUser: AuthUser, password: string, code: string, meta: RequestMeta): Promise<{ ok: true }> {
+    const user = await this.reauthenticate(authUser, password, code, meta);
+    if ((await this.twoFactor.state(user)).required && !this.telegramCodeFor(user)) {
+      throw new ForbiddenException({ code: 'TWO_FACTOR_MANDATORY', message: 'Your role must use an authenticator app' });
+    }
+    await this.twoFactor.disable(authUser, meta);
+    return { ok: true };
+  }
+
+  private async accountOf(authUser: AuthUser): Promise<User> {
+    const user = await this.users.findOne({ where: { id: authUser.id } });
+    if (!user) throw new UnauthorizedException();
+    return user;
+  }
+
+  /**
+   * Checks the password (and the second step, when connected) of a signed-in person. Wrong tries count toward the same
+   * lock as the login page. Errors are never 401, which the browser takes for an ended session.
+   */
+  private async reauthenticate(authUser: AuthUser, password: string, code: string | undefined, meta: RequestMeta): Promise<User> {
+    const user = await this.users.createQueryBuilder('u').addSelect('u.passwordHash').where('u.id = :id', { id: authUser.id }).getOne();
+    if (!user) throw new UnauthorizedException();
+    const login = user.login.toLowerCase();
+    await this.assertNotLocked(login, meta);
+    if (!(await this.passwords.verify(password, user.passwordHash))) {
+      await this.recordFailure(login, user, FAILURE.BAD_PASSWORD, meta);
+      await this.lockIfLimitReached(login, user, meta);
+      throw new ForbiddenException({ code: 'PASSWORD_INVALID', message: 'Wrong password' });
+    }
+    if ((await this.twoFactor.state(user)).enabled) {
+      if (!code?.trim()) throw new BadRequestException({ code: 'TWO_FACTOR_CODE_NEEDED', message: 'Enter the code of the authenticator app' });
+      const check = await this.checkAppCode(user, code);
+      if (!check.ok) {
+        await this.recordFailure(login, user, FAILURE.BAD_CODE, meta);
+        await this.lockIfLimitReached(login, user, meta);
+        throw new ForbiddenException(this.codeError(check));
+      }
+    }
+    return user;
   }
 
   async refresh(refreshToken: string, meta: RequestMeta): Promise<AuthResult> {
@@ -318,6 +473,8 @@ export class AuthService {
       throw new UnauthorizedException('Invalid refresh token');
     }
     if (stored.revokedAt) {
+      // Ended by a sign-out, a reset or a new authenticator app: nothing was stolen, the session is just over.
+      if (!stored.replacedById) throw new UnauthorizedException('Session ended');
       // Reuse of a rotated token → likely theft. Kill every session of this user.
       await this.revokeAll(stored.userId);
       await this.audit.log({
@@ -453,7 +610,7 @@ export class AuthService {
     lastActivityAt: Date = new Date(),
   ): Promise<AuthResult> {
     const user = await this.usersService.findOne(userId);
-    const accessPayload: JwtAccessPayload = { sub: user.id, role: user.role, login: user.login };
+    const accessPayload: JwtAccessPayload = { sub: user.id, role: user.role, login: user.login, issuedAt: Date.now() };
     const expiresIn = durationToSeconds(this.cfg.jwt.expiresIn);
     const refreshTtl = durationToSeconds(this.cfg.jwt.refreshExpiresIn);
     const jti = randomUUID();

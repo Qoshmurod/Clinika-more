@@ -70,3 +70,12 @@ export function validatePerson(s: PersonState, t: (k: string) => string, phoneRe
   if (s.email.trim() && !EMAIL_PATTERN.test(s.email.trim())) errors.push({ name: 'email', message: t('validation.email') })
   return errors
 }
+
+type Named = { firstName: string; lastName: string; birthDate?: string | null }
+const plainName = (s: string): string => s.toLowerCase().replace(/[^\p{L}]/gu, '')
+
+/** Same first and last name (case, spaces and apostrophes aside) and no different birth date. */
+export function samePerson(a: Named, b: Named): boolean {
+  if (plainName(a.lastName) !== plainName(b.lastName) || plainName(a.firstName) !== plainName(b.firstName)) return false
+  return !a.birthDate || !b.birthDate || a.birthDate.slice(0, 10) === b.birthDate.slice(0, 10)
+}

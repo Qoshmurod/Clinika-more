@@ -18,6 +18,7 @@ export class LabResultEvents {
   private readonly created = new Subject<string>();
   private readonly deleted = new Subject<RetractedResult>();
 
+  /** A patient may see the result now: it was released, or its visit was paid. The same result may come again. */
   emitCreated(resultId: string): void {
     this.created.next(resultId);
   }

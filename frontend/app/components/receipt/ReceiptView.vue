@@ -68,6 +68,14 @@ function pdf() {
         </div>
       </template>
 
+      <template v-for="f in props.receipt.fiscal ?? []" :key="f.url">
+        <div class="my-3 border-t border-dashed border-black" />
+        <div class="text-center">
+          <p class="font-bold">{{ t('receipt.fiscal') }}</p>
+          <img :src="f.qr" :alt="f.url" class="mx-auto mt-1 size-28" width="112" height="112" />
+        </div>
+      </template>
+
       <template v-if="props.receipt.telegramQr">
         <div class="my-3 border-t border-dashed border-black" />
         <div class="text-center">

@@ -33,6 +33,7 @@ watch([day, serviceId], load)
 const serviceItems = computed(() => (data.value?.services ?? []).map((s) => ({ value: s.id, label: s.name })))
 const stagesOf = (id: string) => data.value?.services.find((s) => s.id === id)?.stages ?? []
 const stageLabel = (l: Line, stage: number | null) => {
+  if (stage === null && l.sentOut) return t('labControl.stages.sentOut')
   const all = stagesOf(l.service.id)
   if (stage === null || stage >= all.length) return t('labControl.stages.allDone')
   return `${stage}. ${all.find((x) => x.position === stage)?.name ?? ''}`
@@ -110,7 +111,7 @@ async function clear() {
             <td class="py-1.5 pr-3">{{ l.patient }}</td>
             <td class="py-1.5 pr-3">{{ l.service.name }}</td>
             <td class="py-1.5 pr-3">
-              <UBadge :color="l.stop && l.stop.stage < stagesOf(l.service.id).length ? 'warning' : 'neutral'" variant="subtle" :label="stageLabel(l, l.stop?.stage ?? null)" />
+              <UBadge :color="l.sentOut || (l.stop && l.stop.stage < stagesOf(l.service.id).length) ? 'warning' : 'neutral'" variant="subtle" :label="stageLabel(l, l.stop?.stage ?? null)" />
               <p v-if="l.stop?.reason" class="mt-0.5 text-xs text-muted">{{ l.stop.reason }}</p>
             </td>
             <td class="py-1.5 pr-3 text-xs text-muted">

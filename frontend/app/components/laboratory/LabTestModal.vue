@@ -10,7 +10,7 @@ const api = useApi()
 const toast = useToast()
 
 type RangeRow = { gender: string; ageFrom: string; ageTo: string; low: string; high: string; criticalLow: string; criticalHigh: string; normalText: string; label: string }
-const form = reactive({ code: '', name: '', unit: '', resultType: 'NUMBER' as LabResultType, options: '', decimals: '1', method: '', sortOrder: '0', isActive: true })
+const form = reactive({ code: '', name: '', unit: '', resultType: 'NUMBER' as LabResultType, options: '', positiveAnswers: '', decimals: '1', deltaPercent: '', deltaAbsolute: '', deltaDays: '', deltaAnswer: false, method: '', sortOrder: '0', isActive: true })
 const ranges = ref<RangeRow[]>([])
 const saving = ref(false)
 const s = (v: number | null | undefined) => (v === null || v === undefined ? '' : String(v))
@@ -23,7 +23,12 @@ watch(open, (o) => {
     unit: x?.unit ?? '',
     resultType: x?.resultType ?? 'NUMBER',
     options: (x?.options ?? []).join(', '),
+    positiveAnswers: (x?.positiveAnswers ?? []).join(', '),
     decimals: s(x?.decimals ?? 1),
+    deltaPercent: s(x?.deltaPercent),
+    deltaAbsolute: s(x?.deltaAbsolute),
+    deltaDays: s(x?.deltaDays),
+    deltaAnswer: x?.deltaAnswer ?? false,
     method: x?.method ?? '',
     sortOrder: s(x?.sortOrder ?? 0),
     isActive: x?.isActive ?? true,
@@ -42,6 +47,7 @@ watch(open, (o) => {
 })
 const addRange = () => ranges.value.push({ gender: '', ageFrom: '', ageTo: '', low: '', high: '', criticalLow: '', criticalHigh: '', normalText: '', label: '' })
 const n = (v: string) => (String(v).trim() === '' ? null : Number(String(v).replace(',', '.')))
+const list = (v: string) => v.split(',').map((o) => o.trim()).filter(Boolean)
 const months = (years: string) => (String(years).trim() === '' ? null : Math.round(Number(String(years).replace(',', '.')) * 12))
 const typeItems = computed(() => (['NUMBER', 'TEXT', 'OPTION'] as const).map((v) => ({ value: v, label: t(`laboratory.tests.type.${v}`) })))
 const genderItems = computed(() => [
@@ -55,8 +61,13 @@ async function save() {
     name: form.name.trim(),
     unit: form.unit.trim() || null,
     resultType: form.resultType,
-    options: form.resultType === 'OPTION' ? form.options.split(',').map((o) => o.trim()).filter(Boolean) : [],
+    options: form.resultType === 'OPTION' ? list(form.options) : [],
+    positiveAnswers: form.resultType === 'NUMBER' ? [] : list(form.positiveAnswers),
     decimals: Number(form.decimals) || 0,
+    deltaPercent: form.resultType === 'NUMBER' ? n(form.deltaPercent) : null,
+    deltaAbsolute: form.resultType === 'NUMBER' ? n(form.deltaAbsolute) : null,
+    deltaDays: n(form.deltaDays),
+    deltaAnswer: form.resultType !== 'NUMBER' && form.deltaAnswer,
     method: form.method.trim() || null,
     sortOrder: Number(form.sortOrder) || 0,
     isActive: form.isActive,
@@ -104,9 +115,24 @@ async function save() {
           <UFormField v-if="form.resultType === 'OPTION'" :label="t('laboratory.tests.options')" :hint="t('laboratory.tests.optionsHint')" class="sm:col-span-2">
             <UInput v-model="form.options" class="w-full" placeholder="Manfiy, Musbat" />
           </UFormField>
+          <UFormField v-if="form.resultType !== 'NUMBER'" :label="t('laboratory.tests.positiveAnswers')" :help="t('laboratory.tests.positiveAnswersHint')" class="sm:col-span-2">
+            <UInput v-model="form.positiveAnswers" class="w-full" />
+          </UFormField>
           <UFormField :label="t('laboratory.tests.method')"><UInput v-model="form.method" class="w-full" /></UFormField>
           <UFormField :label="t('laboratory.tests.sortOrder')"><UInput v-model="form.sortOrder" type="number" min="0" class="w-full" /></UFormField>
           <UFormField :label="t('common.status')"><USwitch v-model="form.isActive" :label="form.isActive ? t('common.active') : t('common.inactive')" /></UFormField>
+        </div>
+        <div>
+          <h4 class="text-sm font-semibold">{{ t('laboratory.delta.title') }}</h4>
+          <p class="mb-2 text-xs text-muted">{{ t('laboratory.delta.hint') }}</p>
+          <div class="grid items-end gap-3 sm:grid-cols-3">
+            <template v-if="form.resultType === 'NUMBER'">
+              <UFormField :label="t('laboratory.delta.percent')"><UInput v-model="form.deltaPercent" inputmode="decimal" class="w-full" /></UFormField>
+              <UFormField :label="form.unit ? t('laboratory.delta.absoluteUnit', { unit: form.unit }) : t('laboratory.delta.absolute')"><UInput v-model="form.deltaAbsolute" inputmode="decimal" class="w-full" /></UFormField>
+            </template>
+            <USwitch v-else v-model="form.deltaAnswer" :label="t('laboratory.delta.answer')" class="sm:col-span-2" />
+            <UFormField :label="t('laboratory.delta.days')"><UInput v-model="form.deltaDays" type="number" min="1" class="w-full" /></UFormField>
+          </div>
         </div>
         <div>
           <div class="mb-2 flex items-center justify-between">

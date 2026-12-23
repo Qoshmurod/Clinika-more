@@ -85,6 +85,7 @@ export const uzCyrl: Record<I18nKey, string> = {
   'receipt.method': 'Тўлов тури:',
   'receipt.contract': 'Шартнома:',
   'receipt.cashier': 'Кассир:',
+  'receipt.fiscal': 'Фискал чек',
   'receipt.telegram': 'Таҳлил натижаларини Телеграмда олинг',
   'receipt.ticketNumber': 'НАВБАТ РАҚАМИ',
   'receipt.room': 'ХОНА',

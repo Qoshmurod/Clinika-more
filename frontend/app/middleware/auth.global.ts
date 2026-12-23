@@ -16,6 +16,10 @@ export default defineNuxtRouteMiddleware(async (to) => {
     return navigateTo('/change-password')
   }
 
+  const setsUpTwoFactor = to.path === '/two-factor'
+  if (auth.mustSetupTwoFactor && !auth.mustChangePassword && !setsUpTwoFactor && !isPublic) return navigateTo('/two-factor')
+  // Not mandatory: the app is connected in the profile
+  if (setsUpTwoFactor && !auth.mustSetupTwoFactor) return navigateTo(auth.homePath)
   // The branch decides what every page loads, so it is known before the first one opens
   if (!isPublic && !auth.mustChangePassword) await useBranchStore().ensure()
 

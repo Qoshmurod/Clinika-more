@@ -23,13 +23,15 @@ const editOpen = ref(false)
 const selectedPayment = ref<string | null>(null)
 /** Payment data (history, contracts) needs PAYMENTS_VIEW; the API leaves it out otherwise. */
 const showPayments = computed(() => auth.can('PAYMENTS_VIEW'))
-const tab = ref(showPayments.value ? 'payments' : 'tickets')
+const tab = ref(props.readonly ? 'visits' : showPayments.value ? 'payments' : 'tickets')
 const contracts = ref<PatientContractListItem[]>([])
 const contractFormOpen = ref(false)
 const contractsBase = '/admin/contracts'
 const showContracts = computed(() => !props.readonly && showPayments.value)
 /** Doctors read results (the laborant uploads from the cabinet); staff need a LAB_RESULTS_* code. */
 const showResults = computed(() => auth.hasRole('DOCTOR') || auth.can('LAB_RESULTS_VIEW', 'LAB_RESULTS_MANAGE'))
+/** The texts of visits: doctors and MEDICAL_RECORDS_* holders. Others see only when the visits were. */
+const showRecord = computed(() => auth.hasRole('DOCTOR') || auth.can('MEDICAL_RECORDS_VIEW', 'MEDICAL_RECORDS_VIEW_ALL'))
 const resultsCount = ref<number | undefined>(undefined)
 
 async function load() {
@@ -59,7 +61,7 @@ onMounted(load)
 const tabs = computed(() => [
   ...(!showPayments.value ? [] : [{ label: t('patients.payments'), value: 'payments', icon: 'i-lucide-wallet', badge: history.value?.payments.length }]),
   { label: t('patients.tickets'), value: 'tickets', icon: 'i-lucide-list-ordered', badge: history.value?.tickets.length },
-  { label: t('patients.visits'), value: 'visits', icon: 'i-lucide-stethoscope', badge: history.value?.visits.length },
+  { label: t(showRecord.value ? 'medicalRecords.title' : 'patients.visits'), value: 'visits', icon: 'i-lucide-stethoscope', badge: history.value?.visits.length },
   ...(!showContracts.value ? [] : [{ label: t('contracts.title'), value: 'contracts', icon: 'i-lucide-file-signature', badge: contracts.value.length }]),
   ...(!showResults.value ? [] : [{ label: t('labResults.title'), value: 'results', icon: 'i-lucide-flask-conical', badge: resultsCount.value }]),
 ])
@@ -82,9 +84,6 @@ const ticketColumns = computed<TableColumn<QueueTicket>[]>(() => [
 const visitColumns = computed<TableColumn<Visit>[]>(() => [
   { accessorKey: 'startedAt', header: t('visits.startedAt') },
   { accessorKey: 'endedAt', header: t('visits.endedAt') },
-  { accessorKey: 'complaint', header: t('visits.complaint') },
-  { accessorKey: 'diagnosis', header: t('visits.diagnosis') },
-  { accessorKey: 'notes', header: t('visits.notes') },
 ])
 
 const contractColumns = computed<TableColumn<PatientContractListItem>[]>(() => [
@@ -210,12 +209,10 @@ function onContractCreated(c: PatientContract) {
             <template #services-cell="{ row }">{{ row.original.services.map((s) => s.name).join(', ') }}</template>
             <template #status-cell="{ row }"><StatusBadge kind="queue" :value="row.original.status" /></template>
           </DataTable>
+          <PatientRecord v-else-if="tab === 'visits' && showRecord" :patient-id="props.id" />
           <DataTable v-else-if="tab === 'visits'" :data="history.visits" :columns="visitColumns" :paginate="false">
             <template #startedAt-cell="{ row }">{{ formatDateTime(row.original.startedAt) }}</template>
             <template #endedAt-cell="{ row }">{{ formatDateTime(row.original.endedAt) }}</template>
-            <template #complaint-cell="{ row }"><span class="line-clamp-2">{{ row.original.complaint ?? '—' }}</span></template>
-            <template #diagnosis-cell="{ row }"><span class="line-clamp-2">{{ row.original.diagnosis ?? '—' }}</span></template>
-            <template #notes-cell="{ row }"><span class="line-clamp-2">{{ row.original.notes ?? '—' }}</span></template>
           </DataTable>
           <PatientLabResults
             v-else-if="tab === 'results' && patient"

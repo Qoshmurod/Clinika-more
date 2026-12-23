@@ -157,7 +157,7 @@ async function preview() {
             </thead>
             <tbody class="divide-y divide-default">
               <tr v-for="v in protocol.values" :key="v.testId">
-                <td class="py-1.5 pr-2 font-medium">{{ v.testName }}</td>
+                <td class="py-1.5 pr-2 font-medium">{{ v.testName }}<span class="font-normal"><ExternalSourceLine :sources="protocol.external" :test-id="v.testId" /></span></td>
                 <td class="py-1.5 pr-2 tabular text-muted">{{ requirementText(v) }}</td>
                 <td class="py-1.5 pr-2">
                   <template v-if="canEnter">
