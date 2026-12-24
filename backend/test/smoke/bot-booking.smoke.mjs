@@ -7,9 +7,9 @@ const require = createRequire(import.meta.url);
 const { NestFactory } = require('@nestjs/core');
 const { Bot } = require('grammy');
 const { AppModule } = require('../../dist/app.module');
-const { TelegramBotService } = require('../../dist/modules/telegram-bot/telegram-bot.service');
+const { TelegramBotService } = require('../../dist/modules/patient-bot/telegram-bot.service');
 const { runAsSystem } = require('../../dist/common/branch-scope/branch-scope');
-const { BookingNotices } = require('../../dist/modules/telegram-bot/booking-notices');
+const { BookingNotices } = require('../../dist/modules/patient-bot/booking-notices');
 
 process.env.TELEGRAM_BOT_TOKEN = '';
 const app = await NestFactory.createApplicationContext(AppModule, { logger: ['error', 'warn'] });

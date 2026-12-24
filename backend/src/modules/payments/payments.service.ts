@@ -25,7 +25,7 @@ import { presentTicket, ticketQuery } from '../queues/queue.presenter';
 import { QueuesService } from '../queues/queues.service';
 import { RealtimeService } from '../realtime/realtime.service';
 import { SettingsService } from '../settings/settings.service';
-import { TelegramBotService } from '../telegram-bot/telegram-bot.service';
+import { TelegramBotService } from '../patient-bot/telegram-bot.service';
 import { Visit } from '../visits/entities/visit.entity';
 import { assertNoOnlineMoney, assertNotHeldOnline, fiscalReceiptUrls, paymeMoney } from '../online-payments/online-guard';
 import { checkEditable, checkTicketsChangeable, EditBlockReason } from './domain/payment-edit-rules';

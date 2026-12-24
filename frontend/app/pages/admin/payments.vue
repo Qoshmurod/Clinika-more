@@ -5,6 +5,7 @@ const { t } = useI18n()
 
 <template>
   <AppPage :title="t('nav.payments')">
+    <template #actions><ReceiptValidityButton /></template>
     <PaymentsList exportable />
   </AppPage>
 </template>

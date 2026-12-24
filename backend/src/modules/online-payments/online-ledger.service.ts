@@ -14,7 +14,7 @@ import { PaymentsService } from '../payments/payments.service';
 import { QueueTicket } from '../queues/entities/queue-ticket.entity';
 import { QueuesService } from '../queues/queues.service';
 import { RealtimeService } from '../realtime/realtime.service';
-import { TelegramBotService } from '../telegram-bot/telegram-bot.service';
+import { TelegramBotService } from '../patient-bot/telegram-bot.service';
 import { FiscalData } from './domain/fiscal';
 import { notPayable } from './domain/payable';
 import { OnlineFiscalReceipt } from './entities/online-fiscal-receipt.entity';

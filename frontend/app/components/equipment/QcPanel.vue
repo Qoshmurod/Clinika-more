@@ -18,8 +18,9 @@ const results = ref<QcResultView[]>([])
 const canEnter = computed(() => auth.can('QC_ENTER', 'QC_MANAGE'))
 const canManage = computed(() => auth.can('QC_MANAGE'))
 async function load() {
-  materials.value = await api.get<QcMaterialView[]>('/qc/materials', { active: true, limit: 100 })
-  if (!selectedId.value) selectedId.value = materials.value[0]?.id
+  // those who manage the materials also see the retired ones, to bring one back or look at its chart
+  materials.value = await api.get<QcMaterialView[]>('/qc/materials', { active: canManage.value ? undefined : true, limit: 100 })
+  if (!selected.value) selectedId.value = (materials.value.find((m) => m.isActive) ?? materials.value[0])?.id
 }
 async function loadResults() {
   results.value = selectedId.value ? await api.get<QcResultView[]>(`/qc/materials/${selectedId.value}/results`) : []
@@ -79,30 +80,49 @@ const chart = computed<EChartsCoreOption>(() => {
 // ---- material form ----
 const formOpen = ref(false)
 const equipment = ref<EquipmentView[]>([])
-const form = reactive({ analyte: '', level: '', lotNumber: '', expiresOn: '', unit: '', targetMean: '', targetSd: '', equipmentId: undefined as string | undefined })
-async function newMaterial() {
+const editing = ref<QcMaterialView | null>(null)
+const form = reactive({ analyte: '', level: '', lotNumber: '', expiresOn: '', unit: '', targetMean: '', targetSd: '', equipmentId: undefined as string | undefined, isActive: true })
+const toNumber = (v: string) => (v.trim() === '' ? Number.NaN : Number(v.trim().replace(',', '.')))
+async function openForm(material: QcMaterialView | null) {
   equipment.value = await api.get<EquipmentView[]>('/equipment', { limit: 100 })
-  Object.assign(form, { analyte: '', level: '', lotNumber: '', expiresOn: '', unit: '', targetMean: '', targetSd: '', equipmentId: selected.value?.equipment?.id })
+  editing.value = material
+  Object.assign(form, {
+    analyte: material?.analyte ?? '',
+    level: material?.level ?? '',
+    lotNumber: material?.lotNumber ?? '',
+    expiresOn: material?.expiresOn?.slice(0, 10) ?? '',
+    unit: material?.unit ?? '',
+    targetMean: material ? String(material.targetMean) : '',
+    targetSd: material ? String(material.targetSd) : '',
+    equipmentId: (material ?? selected.value)?.equipment?.id,
+    isActive: material?.isActive ?? true,
+  })
   formOpen.value = true
 }
 const equipmentItems = computed(() => equipment.value.map((e) => ({ value: e.id, label: e.name })))
 async function saveMaterial() {
-  if (!form.analyte.trim() || !form.level.trim() || !(Number(form.targetSd) > 0) || form.targetMean === '') {
+  const targetMean = toNumber(form.targetMean)
+  const targetSd = toNumber(form.targetSd)
+  if (!form.analyte.trim() || !form.level.trim() || !(targetSd > 0) || !Number.isFinite(targetMean)) {
     toast.add({ title: t('equipment.qc.fillIn'), color: 'warning' })
     return
   }
   saving.value = true
   try {
-    const m = await api.post<QcMaterialView>('/qc/materials', {
+    const body = {
       analyte: form.analyte.trim(),
       level: form.level.trim(),
       lotNumber: form.lotNumber.trim() || null,
       expiresOn: form.expiresOn || null,
       unit: form.unit.trim() || null,
-      targetMean: Number(form.targetMean),
-      targetSd: Number(form.targetSd),
+      targetMean,
+      targetSd,
       equipmentId: form.equipmentId ?? null,
-    })
+      isActive: form.isActive,
+    }
+    const m = editing.value
+      ? await api.patch<QcMaterialView>(`/qc/materials/${editing.value.id}`, body)
+      : await api.post<QcMaterialView>('/qc/materials', body)
     formOpen.value = false
     await load()
     selectedId.value = m.id
@@ -110,7 +130,7 @@ async function saveMaterial() {
     saving.value = false
   }
 }
-const materialItems = computed(() => materials.value.map((m) => ({ value: m.id, label: `${m.analyte} · ${m.level}${m.equipment ? ` · ${m.equipment.name}` : ''}` })))
+const materialItems = computed(() => materials.value.map((m) => ({ value: m.id, label: `${m.analyte} · ${m.level}${m.equipment ? ` · ${m.equipment.name}` : ''}${m.isActive ? '' : ` (${t('common.inactive')})`}` })))
 const statusColor: Record<QcStatus, 'success' | 'warning' | 'error'> = { OK: 'success', WARNING: 'warning', REJECT: 'error' }
 </script>
 
@@ -119,7 +139,8 @@ const statusColor: Record<QcStatus, 'success' | 'warning' | 'error'> = { OK: 'su
     <div class="flex flex-wrap items-center gap-2">
       <USelectMenu v-model="selectedId" :items="materialItems" value-key="value" :placeholder="t('equipment.qc.material')" class="w-full sm:w-96" />
       <div class="flex-1" />
-      <UButton v-if="canManage" icon="i-lucide-plus" :label="t('equipment.qc.newMaterial')" @click="newMaterial" />
+      <UButton v-if="canManage && selected" color="neutral" variant="outline" icon="i-lucide-pencil" :label="t('common.edit')" @click="openForm(selected)" />
+      <UButton v-if="canManage" icon="i-lucide-plus" :label="t('equipment.qc.newMaterial')" @click="openForm(null)" />
     </div>
     <EmptyState v-if="!materials.length" icon="i-lucide-target" :title="t('equipment.qc.empty')" :description="t('equipment.qc.emptyHint')" />
     <template v-else-if="selected">
@@ -128,7 +149,7 @@ const statusColor: Record<QcStatus, 'success' | 'warning' | 'error'> = { OK: 'su
         <template v-if="selected.lotNumber"> · {{ t('equipment.qc.lot') }} {{ selected.lotNumber }}</template>
         <template v-if="selected.expiresOn"> · {{ formatDate(selected.expiresOn) }}</template>
       </p>
-      <PageSection v-if="canEnter" :title="t('equipment.qc.enter')" icon="i-lucide-pencil-line">
+      <PageSection v-if="canEnter && selected.isActive" :title="t('equipment.qc.enter')" icon="i-lucide-pencil-line">
         <form class="flex flex-wrap items-end gap-2" @submit.prevent="addResult">
           <UFormField :label="t('equipment.qc.value')"><UInput v-model="value" inputmode="decimal" class="w-36" /></UFormField>
           <UFormField :label="t('labControl.note')" class="min-w-48 flex-1"><UInput v-model="note" class="w-full" /></UFormField>
@@ -150,7 +171,7 @@ const statusColor: Record<QcStatus, 'success' | 'warning' | 'error'> = { OK: 'su
         </ul>
       </PageSection>
     </template>
-    <UModal v-model:open="formOpen" :title="t('equipment.qc.newMaterial')">
+    <UModal v-model:open="formOpen" :title="editing ? t('equipment.qc.editMaterial') : t('equipment.qc.newMaterial')">
       <template #body>
         <div class="grid gap-3 sm:grid-cols-2">
           <UFormField :label="t('equipment.qc.analyte')" required><UInput v-model="form.analyte" class="w-full" /></UFormField>
@@ -161,6 +182,7 @@ const statusColor: Record<QcStatus, 'success' | 'warning' | 'error'> = { OK: 'su
           <UFormField :label="t('equipment.qc.lot')"><UInput v-model="form.lotNumber" class="w-full" /></UFormField>
           <UFormField :label="t('equipment.qc.expires')"><UInput v-model="form.expiresOn" type="date" class="w-full" /></UFormField>
           <UFormField :label="t('equipment.qc.analyzer')"><USelectMenu v-model="form.equipmentId" :items="equipmentItems" value-key="value" clear class="w-full" /></UFormField>
+          <USwitch v-if="editing" v-model="form.isActive" :label="t('common.active')" :description="t('equipment.qc.activeHint')" class="sm:col-span-2" />
         </div>
       </template>
       <template #footer>

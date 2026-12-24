@@ -14,7 +14,7 @@ import { TwoFactorSetupGuard } from './common/guards/two-factor-setup.guard';
 import { ResponseEnvelopeInterceptor } from './common/interceptors/response-envelope.interceptor';
 import { SecurityModule } from './common/security/security.module';
 import { StorageModule } from './common/storage/storage.module';
-import { NotificationsModule } from './common/notifications/notifications.module';
+import { AlertBotModule } from './common/alert-bot/alert-bot.module';
 import configuration, { AppConfig } from './config/configuration';
 import { envValidationSchema } from './config/env.validation';
 import { buildTypeOrmOptions } from './database/typeorm.options';
@@ -62,8 +62,9 @@ import { RolesModule } from './modules/roles/roles.module';
 import { ServicesModule } from './modules/services/services.module';
 import { TestProtocolsModule } from './modules/test-protocols/test-protocols.module';
 import { SettingsModule } from './modules/settings/settings.module';
+import { StaffBotModule } from './modules/staff-bot/staff-bot.module';
 import { SystemModule } from './modules/system/system.module';
-import { TelegramBotModule } from './modules/telegram-bot/telegram-bot.module';
+import { TelegramBotModule } from './modules/patient-bot/telegram-bot.module';
 import { TwoFactorModule } from './modules/two-factor/two-factor.module';
 import { UsersModule } from './modules/users/users.module';
 import { VisitsModule } from './modules/visits/visits.module';
@@ -94,7 +95,7 @@ import { WebsiteModule } from './modules/website/website.module';
     BranchesModule,
     SecurityModule,
     StorageModule,
-    NotificationsModule,
+    AlertBotModule,
     SettingsModule,
     AuditModule,
     LoginHistoryModule,
@@ -140,6 +141,7 @@ import { WebsiteModule } from './modules/website/website.module';
     LabControlModule,
     ReagentsModule,
     TelegramBotModule,
+    StaffBotModule,
     ReportsModule,
     SystemModule,
     WebsiteModule,

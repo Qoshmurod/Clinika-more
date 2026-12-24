@@ -2,7 +2,7 @@ import { Module } from '@nestjs/common';
 import { ControlAlertsModule } from '../control-alerts/control-alerts.module';
 import { PaymentsModule } from '../payments/payments.module';
 import { QueuesModule } from '../queues/queues.module';
-import { TelegramBotModule } from '../telegram-bot/telegram-bot.module';
+import { TelegramBotModule } from '../patient-bot/telegram-bot.module';
 import { ClickService } from './click.service';
 import { OnlineConfig } from './online-config';
 import { OnlineFiscalService } from './online-fiscal.service';

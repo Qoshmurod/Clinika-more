@@ -23,6 +23,7 @@ const scenarios = [
     const [busy] = await sql(
       `SELECT qts.service_id, to_char(t.queue_date, 'YYYY-MM-DD') AS day, count(*)::int AS n
          FROM queue_ticket_services qts JOIN queue_tickets t ON t.id = qts.ticket_id
+         JOIN services s ON s.id = qts.service_id AND s.is_active
         WHERE t.status <> 'CANCELLED' AND t.queue_date BETWEEN $1 AND $2
           AND NOT EXISTS (SELECT 1 FROM reagent_norm_stages st WHERE st.service_id = qts.service_id)
         GROUP BY 1, 2 ORDER BY 3 DESC LIMIT 1`,

@@ -95,9 +95,11 @@ Backend `trust proxy` yoqilgan — login tarixidagi IP `X-Forwarded-For`dan olin
 
 - Backend stateless (JWT), bir nechta replika ishga tushirish mumkin: `docker compose up -d --scale backend=3` (load balancer orqasida). Socket.IO Redis adapter orqali eventlar barcha replikalarga tarqaladi; load balancer'da sticky session (yoki faqat `websocket` transport) yoqing.
 - Navbat raqami generatsiyasi DB darajasida atomik — replikalar soniga bog‘liq emas.
-- Telegram bot (`TELEGRAM_BOT_TOKEN`) xabarlarni long polling bilan oladi: bir token bilan faqat bitta jarayon qabul qila oladi. Bir nechta replikada bittasi ishlaydi, qolganlari logga `409` ogohlantirishini yozib, 30 soniyada qayta urinadi; natijani bemorga yuborish (yuklangan replikadan) hammasida ishlaydi.
+- Telegram bot (`TELEGRAM_BOT_TOKEN`) xabarlarni long polling bilan oladi: bir token bilan faqat bitta jarayon qabul qila oladi. Bir nechta replikada bittasi ishlaydi, qolganlari logga `409` ogohlantirishini yozib, 30 soniyada qayta urinadi; natijani bemorga yuborish (yuklangan replikadan) hammasida ishlaydi. Xodimlar boti (`STAFF_BOT_TOKEN`) uchun ham shunday, unga alohida token kerak.
 
 ### 2.4a Telegram bot (tahlil natijalari)
+
+Uchala bot, ularning tokenlari va xodimlar botini ulash: [telegram-bots.md](telegram-bots.md). Quyida bemorlar botini sozlash.
 
 1. Telegram'da [@BotFather](https://t.me/BotFather) → `/newbot` → nomi va `..._bot` bilan tugaydigan username. U bergan tokenni `.env.production`ga yozing:
    ```
@@ -164,6 +166,7 @@ Konteyner restart bo‘lganda yangi migratsiyalar avtomatik qo‘llanadi (`RUN_M
 - [ ] Tashqi uptime xizmati `https://<domen>/api/v1/health` ni tekshiradi (server butunlay o‘chsa, faqat u xabar beradi)
 - [ ] `PUBLIC_APP_URL` haqiqiy domen — localhost emas; QR-kodni telefonda skanerlab tekshiring
 - [ ] Telegram bot kerak bo‘lsa: `TELEGRAM_BOT_TOKEN` yozilgan, Sozlamalarda «ishlayapti», «Natija beradi» bo‘limlari belgilangan
+- [ ] Xodimlar boti kerak bo‘lsa: `STAFF_BOT_TOKEN` yozilgan (bemorlar botinikidan boshqa token), Sozlamalarda «ishlayapti»
 
 ## 3. Bir buyruqli o‘rnatish va avto-yangilanish (Ubuntu 22.04/24.04)
 

@@ -1,12 +1,15 @@
 import { Logger } from '@nestjs/common';
 import { Bot, Context, InlineKeyboard, InputFile, Keyboard } from 'grammy';
+import { QueueStatus } from '../../common/constants/enums';
 import { fullName } from '../../common/utils/person.util';
 import { formatDate } from '../../common/utils/time.util';
+import { BranchDirectory } from '../branches/branch-directory.service';
+import { QueuesService } from '../queues/queues.service';
 import { SettingsService } from '../settings/settings.service';
 import { BookingConversation } from './booking-conversation';
 import { AccessMethod, BotDataService, BotPatient, BotResultFile } from './bot-data.service';
 import { BotSessionStore } from './bot-session.store';
-import { botText, buttonOf, isBotLang } from './bot.texts';
+import { botText, BotTextKey, buttonOf, isBotLang } from './bot.texts';
 import { parseSearchQuery } from './domain/search-query';
 import { SlidingWindowLimiter } from './domain/rate-limiter';
 import { BotLang, TelegramChat } from './entities/telegram-chat.entity';
@@ -15,6 +18,19 @@ const PAGE_SIZE = 10;
 const CAPTION_LIMIT = 1024;
 const BUTTON_LABEL_LIMIT = 60;
 const MINUTE = 60_000;
+const MESSAGE_LIMIT = 4000;
+const QUEUE_STATE_TEXT: Partial<Record<QueueStatus, BotTextKey>> = { [QueueStatus.CALLED]: 'queueCalledState', [QueueStatus.IN_PROGRESS]: 'queueInProgress', [QueueStatus.SKIPPED]: 'queueSkipped' };
+
+/** Cards joined into as few messages as Telegram's length limit allows. */
+export const joinWithin = (cards: string[], limit: number): string[] => {
+  const out: string[] = [];
+  for (const card of cards) {
+    const last = out.at(-1);
+    if (last !== undefined && last.length + card.length + 2 <= limit) out[out.length - 1] = `${last}\n\n${card}`;
+    else out.push(card);
+  }
+  return out;
+};
 
 export type PrivateContext = Context & { chat: { id: number }; from: { id: number; username?: string } };
 
@@ -45,6 +61,8 @@ export class BotConversation {
     private readonly settings: SettingsService,
     private readonly sessions: BotSessionStore,
     private readonly booking: BookingConversation,
+    private readonly queue: QueuesService,
+    private readonly branches: BranchDirectory,
   ) {}
 
   register(bot: Bot): void {
@@ -144,6 +162,12 @@ export class BotConversation {
         return;
       case 'myBookings':
         await this.booking.list(ctx, chat);
+        return;
+      case 'myQueue':
+        await this.showQueue(ctx, chat);
+        return;
+      case 'branches':
+        await this.showBranches(ctx, chat);
         return;
       case 'myResults':
         this.sessions.stopSearch(ctx.chat.id);
@@ -291,6 +315,35 @@ export class BotConversation {
     await ctx.reply(botText(chat.language, 'resultsHeader', { count: total }), { reply_markup: keyboard });
   }
 
+  /** Today's tickets of the patients registered with the chat's own number. */
+  private async showQueue(ctx: PrivateContext, chat: TelegramChat): Promise<void> {
+    if (!chat.phone) {
+      await ctx.reply(botText(chat.language, 'notLinked'), { reply_markup: await this.menu(chat) });
+      return;
+    }
+    const places = await this.queue.placesOf((await this.data.patientsByPhone(chat.phone)).map((p) => p.id));
+    if (!places.length) {
+      await ctx.reply(botText(chat.language, 'queueEmpty'));
+      return;
+    }
+    const cards: string[] = [];
+    for (const p of places) {
+      const place = await this.branches.placeOf(p.branchId);
+      const state = p.status === QueueStatus.WAITING ? botText(chat.language, p.ahead ? 'queueAhead' : 'queueNext', { count: p.ahead ?? 0 }) : botText(chat.language, QUEUE_STATE_TEXT[p.status] ?? 'queueCalledState');
+      cards.push(`${place ? `📍 ${place}\n` : ''}${botText(chat.language, 'queueCard', { number: p.ticketNumber, department: p.departmentName, room: p.roomNumber ?? '—', state })}`);
+    }
+    await ctx.reply(cards.join('\n\n'));
+  }
+
+  /** Addresses, phones and working hours; the settings give each branch's own ones. */
+  private async showBranches(ctx: PrivateContext, chat: TelegramChat): Promise<void> {
+    const cards = await this.branches.forEachActive(async (branch) => {
+      const s = await this.settings.getAll();
+      return [`🏥 ${(await this.branches.currentName()) ? branch.name : s.hospitalName}`, s.address && `📍 ${s.address}`, s.phone && `📞 ${s.phone}`, `🕘 ${s.workingHours.start}–${s.workingHours.end}`].filter(Boolean).join('\n');
+    });
+    for (const text of joinWithin(cards, MESSAGE_LIMIT)) await ctx.reply(text);
+  }
+
   private async sendResult(ctx: PrivateContext, chat: TelegramChat, resultId: string): Promise<void> {
     if (!this.fileLimiter.hit(String(ctx.from.id))) {
       await ctx.answerCallbackQuery({ text: botText(chat.language, 'tooMany') });
@@ -350,6 +403,9 @@ export class BotConversation {
       kb.row().text(botText(lang, 'btnBook'));
       if (chat.phoneTail) kb.text(botText(lang, 'btnMyBookings'));
     }
+    kb.row();
+    if (chat.phoneTail) kb.text(botText(lang, 'btnMyQueue'));
+    kb.text(botText(lang, 'btnBranches'));
     kb.row().text(botText(lang, 'btnLanguage'));
     if (chat.phoneTail) kb.text(botText(lang, 'btnLogout'));
     return kb.resized().persistent();

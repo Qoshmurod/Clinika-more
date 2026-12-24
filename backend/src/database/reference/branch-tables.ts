@@ -134,7 +134,7 @@ export const NETWORK_TABLES = [
   'roles', 'role_permissions', 'role_departments', 'user_permissions', 'user_departments',
   'refresh_tokens', 'login_challenges', 'system_settings', 'telegram_chats', 'website_articles',
   'lab_organisms', 'lab_antibiotics', 'lab_organism_antibiotics', 'lab_journals', 'hygiene_programs', 'medical_note_templates',
-  'user_two_factor', 'user_recovery_codes', 'two_factor_requirements',
+  'user_two_factor', 'user_recovery_codes', 'two_factor_requirements', 'staff_telegram_links', 'staff_telegram_codes',
   // document numbers stay unique across the network
   'lab_sample_counters', 'patient_contract_counters', 'sampling_act_counters', 'test_protocol_counters',
   'hygiene_counters', 'lab_run_counters',

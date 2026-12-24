@@ -1,7 +1,7 @@
 import { Check, Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn, Unique } from 'typeorm';
 import { LabResult } from '../../lab-results/entities/lab-result.entity';
 import { Patient } from '../../patients/entities/patient.entity';
-import { TelegramChat } from '../../telegram-bot/entities/telegram-chat.entity';
+import { TelegramChat } from '../../patient-bot/entities/telegram-chat.entity';
 
 /**
  * A rating request sent by the patient bot after a result, and the patient's answer (1-5 stars, optional comment).

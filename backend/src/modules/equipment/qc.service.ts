@@ -3,7 +3,7 @@ import { DataSource, EntityManager } from 'typeorm';
 import { AuditAction } from '../../common/constants/enums';
 import { paginated, Paginated } from '../../common/dto/paginated';
 import { escapeLike } from '../../common/dto/pagination-query.dto';
-import { TelegramNotifier } from '../../common/notifications/telegram-notifier';
+import { TelegramNotifier } from '../../common/alert-bot/telegram-notifier';
 import { AuthUser, RequestMeta } from '../../common/types/auth.types';
 import { pickUserRef } from '../../common/utils/person.util';
 import { dayRangeToUtc, formatDateTime } from '../../common/utils/time.util';

@@ -2,6 +2,7 @@ import { AnalyzerCount, ServiceAnalyzer } from '../modules/lab-control/entities/
 import { ReagentInventory, ReagentInventoryLine, ReagentNorm, ReagentNormRun, ReagentWriteoff, ReagentControlRun, ReagentNormStage, LabStageStop } from '../modules/lab-control/entities/reagent-control.entities';
 import { AuditLog } from '../modules/audit/entities/audit-log.entity';
 import { LoginChallenge } from '../modules/auth/entities/login-challenge.entity';
+import { StaffTelegramCode, StaffTelegramLink } from '../modules/staff-bot/entities/staff-telegram.entities';
 import { TwoFactorRequirement, UserRecoveryCode, UserTwoFactor } from '../modules/two-factor/entities/two-factor.entities';
 import { RefreshToken } from '../modules/auth/entities/refresh-token.entity';
 import { DayClosureItem } from '../modules/day-close/entities/day-closure-item.entity';
@@ -67,7 +68,7 @@ import { HygieneGroup, HygieneParticipant, HygieneProgram } from '../modules/hyg
 import { SamplingAct } from '../modules/sampling-acts/entities/sampling-act.entity';
 import { RequirementSet, RequirementSetItem, RequirementSetService } from '../modules/test-protocols/entities/requirement-set.entity';
 import { TestProtocol, TestProtocolService, TestProtocolValue } from '../modules/test-protocols/entities/test-protocol.entity';
-import { TelegramChat } from '../modules/telegram-bot/entities/telegram-chat.entity';
+import { TelegramChat } from '../modules/patient-bot/entities/telegram-chat.entity';
 import { Article } from '../modules/website/entities/article.entity';
 import { Branch } from '../modules/branches/entities/branch.entity';
 import { GeoRegion, GeoUnit } from '../modules/geo/entities/geo.entities';
@@ -89,6 +90,8 @@ export const ENTITIES = [
   RefreshToken,
   LoginChallenge,
   UserTwoFactor,
+  StaffTelegramLink,
+  StaffTelegramCode,
   UserRecoveryCode,
   TwoFactorRequirement,
   Doctor,

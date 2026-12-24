@@ -7,7 +7,7 @@ import { escapeLike, PaginationQueryDto, resolveSort } from '../../common/dto/pa
 import { MAX_IMPORT_ERRORS, PersonTable, readPersonTable } from '../../common/files/person-table';
 import { DOC_NOT_SUPPORTED } from '../../common/files/table-reader';
 import { assertFileType, CLIENT_LIST_KINDS, DOCUMENT_KINDS, fileOf, mimeOf, UploadedFileMap, uploadedName } from '../../common/files/upload';
-import { TelegramNotifier } from '../../common/notifications/telegram-notifier';
+import { TelegramNotifier } from '../../common/alert-bot/telegram-notifier';
 import { AuthUser, RequestMeta } from '../../common/types/auth.types';
 import { formatMoney } from '../../common/utils/money.util';
 import { pickUserRef } from '../../common/utils/person.util';

@@ -55,6 +55,8 @@ erDiagram
 | `user_two_factor` | Authenticator app of an account | PK = `user_id`, `secret` and `pending_secret` (AES-256-GCM), `enabled_at`, `last_used_step` (replay protection), `sessions_ended_at` (older access tokens are refused) |
 | `user_recovery_codes` | One-time recovery codes | `code_hash`, `used_at` |
 | `two_factor_requirements` | Who must use an app | exactly one of `account_type` / `role_id`; `KIOSK` refused by CHECK |
+| `staff_telegram_links` | An employee's Telegram account in the staff bot | PK = `user_id` FK CASCADE, `telegram_user_id` bigint UNIQUE, `chat_id`, `username`, `language` (uz/ru), `notify`, `last_report_on` (the evening report goes once a day), `linked_at` |
+| `staff_telegram_codes` | One-time code of the connect link | PK = `user_id` FK CASCADE, `code_hash` UNIQUE (SHA-256, the code itself is not stored), `expires_at` (10 minutes) |
 | `doctors` | Doctor profile 1:1 with user | `user_id` UNIQUE FK RESTRICT, `specialty`, `room_number`, `work_schedule` jsonb, `is_available` |
 | `doctor_services` | Doctor ⇄ service (M:N) | UNIQUE(`doctor_id`,`service_id`), CASCADE on both sides |
 | `departments` | Service groups | `code` UNIQUE, `queue_prefix` UNIQUE (1–3 letters), `is_active`, `sort_order`, `issues_results` (its services end with a result file: laborant's pending list, bot QR on the receipt; LAB and UZI by default) |
@@ -198,6 +200,7 @@ The seed always creates `admin01` (SUPER_ADMIN) and `panel01` (KIOSK) plus the p
 | 14 | `1793002600000-LabResultsTelegram` | `lab_results`, `telegram_chats`, `lab_result_deliveries`; `departments.issues_results` (on for LAB and UZI); `audit_action` value `BOT_ACCESS`; LAB_RESULTS_VIEW / LAB_RESULTS_MANAGE for the Administrator preset |
 | … | `1793004300000-Branches` | `branches`, `geo_regions`, `geo_units`; `branch_id`, trigger and row-level security on every branch table, role `clinika_app` — see [branches.md](branches.md) |
 | – | `1793007000000-StaffTwoFactor` | The three two-factor tables; `login_challenges.method` (`TELEGRAM` / `APP`), `code_hash` nullable |
+| – | `1793007200000-StaffBot` | `staff_telegram_links`, `staff_telegram_codes` — see [telegram-bots.md](telegram-bots.md) |
 
 Enum values added by migrations (`TRANSFER`, new audit actions) are never dropped by `down` — PostgreSQL cannot remove an enum value.
 

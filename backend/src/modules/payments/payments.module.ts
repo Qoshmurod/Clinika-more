@@ -3,7 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { DayCloseModule } from '../day-close/day-close.module';
 import { OrganizationContractsModule } from '../organization-contracts/organization-contracts.module';
 import { QueuesModule } from '../queues/queues.module';
-import { TelegramBotModule } from '../telegram-bot/telegram-bot.module';
+import { TelegramBotModule } from '../patient-bot/telegram-bot.module';
 import { Contract } from './entities/contract.entity';
 import { PaymentItem } from './entities/payment-item.entity';
 import { PaymentTransaction } from './entities/payment-transaction.entity';

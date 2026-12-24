@@ -23,6 +23,7 @@ export const AUDIT_MODULES = {
   WEBSITE: 'website',
   LAB_RESULTS: 'lab-results',
   TELEGRAM_BOT: 'telegram-bot',
+  STAFF_BOT: 'staff-bot',
   REAGENTS: 'reagents',
   LAB_SAMPLES: 'lab-samples',
   LAB_REPORTS: 'lab-reports',

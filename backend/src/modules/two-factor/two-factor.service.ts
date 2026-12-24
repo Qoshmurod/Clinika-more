@@ -4,7 +4,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import * as QRCode from 'qrcode';
 import { DataSource, EntityManager, In, IsNull } from 'typeorm';
 import { AuditAction, Role, UserStatus } from '../../common/constants/enums';
-import { TelegramNotifier } from '../../common/notifications/telegram-notifier';
+import { TelegramNotifier } from '../../common/alert-bot/telegram-notifier';
 import { AuthUser, RequestMeta } from '../../common/types/auth.types';
 import { AppConfig } from '../../config/configuration';
 import { AUDIT_MODULES } from '../audit/audit.constants';

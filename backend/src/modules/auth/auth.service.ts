@@ -32,8 +32,9 @@ import {
 } from './domain/login-security';
 import { LoginChallenge, LoginChallengeMethod } from './entities/login-challenge.entity';
 import { CodeCheck, TwoFactorService, TwoFactorSetup, TwoFactorStatus } from '../two-factor/two-factor.service';
+import { dropStaffLink } from '../staff-bot/drop-staff-link';
 import { UserTwoFactor } from '../two-factor/entities/two-factor.entities';
-import { TelegramNotifier } from '../../common/notifications/telegram-notifier';
+import { TelegramNotifier } from '../../common/alert-bot/telegram-notifier';
 import { RefreshToken } from './entities/refresh-token.entity';
 import { PasswordService } from '../../common/security/password.service';
 import { SettingsService } from '../settings/settings.service';
@@ -597,6 +598,7 @@ export class AuthService {
 
   async revokeAll(userId: string): Promise<void> {
     await this.tokens.update({ userId, revokedAt: IsNull() }, { revokedAt: new Date() });
+    await dropStaffLink(this.tokens.manager, userId);
   }
 
   me(userId: string): Promise<UserView> {

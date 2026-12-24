@@ -30,6 +30,7 @@ import { BoardQueryDto, QueueQueryDto } from './dto/queue.dto';
 import { QueueTicketService } from './entities/queue-ticket-service.entity';
 import { QueueTicket } from './entities/queue-ticket.entity';
 import { QueueNumberService } from './queue-number.service';
+import { QueueEvents } from './queue.events';
 import { presentTicket, ticketQuery } from './queue.presenter';
 
 const SORTS = { createdAt: 't.createdAt', sequence: 't.sequence', calledAt: 't.calledAt' };
@@ -48,6 +49,16 @@ const shiftDate = (day: string, days: number): string => {
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
 };
+
+export interface QueuePlace {
+  ticketNumber: string;
+  status: QueueStatus;
+  branchId: string;
+  roomNumber: string | null;
+  departmentName: string;
+  /** People before this ticket; null when it is no longer waiting. */
+  ahead: number | null;
+}
 
 export interface QueueBoard {
   /** Whose queue it is: a screen ignores the realtime events of other branches. */
@@ -103,6 +114,7 @@ export class QueuesService {
     private readonly settings: SettingsService,
     private readonly queueNumbers: QueueNumberService,
     private readonly branches: BranchDirectory,
+    private readonly events: QueueEvents,
   ) {}
 
   async today(): Promise<string> {
@@ -154,6 +166,39 @@ export class QueuesService {
       .addOrderBy('t.createdAt', 'ASC')
       .getMany();
     return rows.map(presentTicket);
+  }
+
+  /**
+   * Today's unfinished tickets of these patients with the number of people before each, for the patient bot. The order is
+   * the doctor's own (`TURN_SQL`).
+   */
+  async placesOf(patientIds: string[]): Promise<QueuePlace[]> {
+    if (!patientIds.length) return [];
+    return this.dataSource.query<QueuePlace[]>(
+      `WITH line AS (
+         SELECT t.id, row_number() OVER (PARTITION BY t.doctor_id, CASE WHEN t.doctor_id IS NULL THEN t.department_id END, t.branch_id
+                                         ORDER BY ${TURN_SQL}, t.appointment_at, t.created_at, t.id) - 1 AS ahead
+           FROM queue_tickets t WHERE t.queue_date = $2 AND t.status = 'WAITING')
+       SELECT t.ticket_number AS "ticketNumber", t.status, t.branch_id AS "branchId", COALESCE(doc.room_number, t.room_number) AS "roomNumber",
+              dep.name AS "departmentName", line.ahead::int AS ahead
+         FROM queue_tickets t
+         JOIN departments dep ON dep.id = t.department_id
+         LEFT JOIN doctors doc ON doc.id = t.doctor_id
+         LEFT JOIN line ON line.id = t.id
+        WHERE t.patient_id = ANY($1::uuid[]) AND t.queue_date = $2 AND t.status IN ('WAITING', 'CALLED', 'IN_PROGRESS', 'SKIPPED')
+        ORDER BY t.created_at, t.id`,
+      [patientIds, await this.today()],
+    );
+  }
+
+  /** Numbers of today's waiting tickets of a doctor, in the order they are to be called. */
+  async waitingOrder(doctorId: string): Promise<string[]> {
+    const rows = await this.dataSource.query<{ number: string }[]>(
+      `SELECT t.ticket_number AS number FROM queue_tickets t WHERE t.doctor_id = $1 AND t.queue_date = $2 AND t.status = 'WAITING'
+        ORDER BY ${TURN_SQL}, t.appointment_at, t.created_at, t.id`,
+      [doctorId, await this.today()],
+    );
+    return rows.map((r) => r.number);
   }
 
   /** Anonymous: the branch comes from the screen's address (`?branch=CODE`). */
@@ -411,6 +456,8 @@ export class QueuesService {
       ticket.ticketNumber = number.ticketNumber;
       ticket.sequence = number.sequence;
       ticket.queueDate = today;
+      // The patient joins today's queue now: waiting time, the order and the average wait of the day count from here
+      ticket.createdAt = new Date();
       ticket.status = QueueStatus.WAITING;
       ticket.calledAt = null;
       ticket.calledCount = 0;
@@ -559,6 +606,7 @@ export class QueuesService {
         calledCount: fresh.calledCount,
         doctorId: fresh.doctorId,
       });
+      this.events.emitCalled({ patientId: fresh.patientId, ticketNumber: fresh.ticketNumber, roomNumber: fresh.roomNumber });
     }
     return fresh;
   }

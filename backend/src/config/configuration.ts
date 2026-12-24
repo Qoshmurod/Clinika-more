@@ -37,6 +37,8 @@ export interface AppConfig {
   twoFactorKey: string;
   /** Lab results bot (@BotFather token); empty = the bot is off. Never logged or sent to the browser. */
   telegram: { botToken: string };
+  /** Bot for employees; a token of its own, empty = off. */
+  staffBot: { botToken: string };
   /** Eskiz SMS gateway; off while the e-mail or the password is empty. In test mode no patient gets a message. */
   sms: { url: string; email: string; password: string; from: string; testMode: boolean; testPhone: string; delaySeconds: number };
   /** Payme Business (Merchant API); off while the merchant id or the key in use is empty. `fiscal`: Payme issues the fiscal receipt. */
@@ -99,6 +101,7 @@ export const buildConfig = (env: NodeJS.ProcessEnv = process.env): AppConfig => 
     },
     twoFactorKey: (env.TWO_FACTOR_ENCRYPTION_KEY ?? '').trim(),
     telegram: { botToken: (env.TELEGRAM_BOT_TOKEN ?? '').trim() },
+    staffBot: { botToken: (env.STAFF_BOT_TOKEN ?? '').trim() },
     sms: {
       url: (env.ESKIZ_URL || 'https://notify.eskiz.uz').trim().replace(/\/+$/, ''),
       email: (env.ESKIZ_EMAIL ?? '').trim(),

@@ -47,6 +47,7 @@ Akkaunt turi (`users.role`) xulqni belgilaydi; **nima qila olishi** esa dinamik 
 - **5 ta interfeys tili:** `uz`, `uz-cyrl`, `ru`, `en`, `tr`
 - Bemor paket shartnomalari (PDF, QR tekshiruv)
 - **Tahlil natijalari va Telegram bot**: laborant kabinetidagi «Natija kutayotganlar» ro‘yxatidan natijani (PDF yoki rasm) yuklaydi, bemor kartasida «Tahlil natijalari» bo‘limi. Bot (`TELEGRAM_BOT_TOKEN`): bemor chekdagi QR-kod orqali botni ochib, avval «Raqamni yuborish» tugmasi bilan o‘z Telegram raqamini tasdiqlaydi; familiya, ism va tug‘ilgan yil bo‘yicha qidiruv ham bor, lekin natija faqat klinikadagi telefon raqami tasdiqlangan raqam bilan bir xil bo‘lsa ochiladi (yozib yuborilgan raqam qabul qilinmaydi, har bir kirish audit logda). O‘z raqamini yuborgan bemorga yangi natijalar o‘zi keladi. Batafsil: [docs/deployment.md](docs/deployment.md) (2.4a)
+- **Uchta Telegram bot**: bemorlar boti, xodimlar boti (navbat, yozilganlar, bugungi hisobot, laboratoriya, reagentlar; ruxsatga qarab) va ogohlantirish boti. Har birining tokeni alohida, tokensiz bot o‘chiq turadi. Token olish va sozlash: [docs/telegram-bots.md](docs/telegram-bots.md)
 - **Oldindan yozilish** (`/admin/appointments`) va botda onlayn yozilish: avval filial, keyin shifokor va vaqt; eslatmalar Telegram yoki SMS orqali
 - **Tibbiy yozuvlar**: ko‘rik yozuvi (qoralama → imzo), shablonlar, chop etish
 - **Onlayn to‘lov** (Payme, Click) va **SMS** (Eskiz): kalitlar `.env` ga yozilgandan keyin ishlaydi
@@ -63,7 +64,7 @@ Akkaunt turi (`users.role`) xulqni belgilaydi; **nima qila olishi** esa dinamik 
 
 Xodimlar uchun qisqa qo‘llanma: [docs/qollanma.md](docs/qollanma.md)
 
-Batafsil: [docs/architecture.md](docs/architecture.md) · [docs/database.md](docs/database.md) · [docs/api.md](docs/api.md) · [docs/queue-system.md](docs/queue-system.md) · [docs/appointments.md](docs/appointments.md) · [docs/medical-records.md](docs/medical-records.md) · [docs/roles-permissions.md](docs/roles-permissions.md) · [docs/deployment.md](docs/deployment.md) · [docs/moving-old-data.md](docs/moving-old-data.md)
+Batafsil: [docs/architecture.md](docs/architecture.md) · [docs/database.md](docs/database.md) · [docs/api.md](docs/api.md) · [docs/queue-system.md](docs/queue-system.md) · [docs/appointments.md](docs/appointments.md) · [docs/medical-records.md](docs/medical-records.md) · [docs/roles-permissions.md](docs/roles-permissions.md) · [docs/deployment.md](docs/deployment.md) · [docs/telegram-bots.md](docs/telegram-bots.md) · [docs/moving-old-data.md](docs/moving-old-data.md)
 
 ```
 shifoxona/
@@ -308,7 +309,7 @@ cd backend
 npm run lint                                  # TypeScript tekshiruvi
 npm test                                      # unit testlar (jest)
 node test/smoke/run-all.mjs                   # hamma smoke testlar ketma-ket (CI ham shuni ishga tushiradi)
-node test/smoke/checkout.smoke.mjs            # → OK (5 scenarios)
+node test/smoke/checkout.smoke.mjs            # → OK (7 scenarios)
 node test/smoke/patient-contracts.smoke.mjs   # → OK (42 scenarios)
 node test/smoke/cash-report-features.smoke.mjs # rollar, ruxsatlar, delegatsiya, audit ko‘rinishi
 node test/smoke/cash-stream.smoke.mjs          # TRANSFER, to‘lovni tahrirlash/o‘chirish, kunni yopish
@@ -316,6 +317,7 @@ node test/smoke/files-stream.smoke.mjs         # tashkilot shartnomalari, kafola
 node test/smoke/system-stream.smoke.mjs        # kontakt panel va yangilanish holati (UPDATE_STATE_DIR yo‘q papkaga qaratilgan backend bilan)
 node test/smoke/lab-results.smoke.mjs          # tahlil natijalari: kutayotganlar, yuklash qoidalari, o‘chirish, bot sozlamasi (→ OK (12 scenarios))
 node test/smoke/branches.smoke.mjs             # filiallar: hech bir endpoint boshqa filial ma'lumotini bermaydi (→ OK (15 scenarios))
+node test/smoke/staff-bot.smoke.mjs            # xodimlar boti: ulash, ruxsatlar, xabarnomalar (→ OK (7 scenarios))
 node test/smoke/realtime-rooms.mjs             # ruxsatga asoslangan real-time xonalar (manager01 va kiosk)
 
 # frontend

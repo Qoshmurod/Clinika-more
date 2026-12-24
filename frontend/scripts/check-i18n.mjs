@@ -15,7 +15,7 @@ const files = (dir) =>
   })
 
 const used = new Set()
-const KEY = /['`]((?:app|nav|common|table|auth|password|profile|person|avatar|validation|errors|errorPage|realtime|export|enums|weekdays|weekdaysShort|dashboard|reports|patients|visits|staff|doctor|doctors|departments|branches|services|queues|payments|receipt|registrar|checkout|doctorCabinet|kiosk|display|voice|loginHistory|audit|settings|toast|contracts|verify|roles|permissions|dayClose|orgContracts|guaranteeLetters|labResults|reagents|labControl|laboratory|equipment|feedback|packages|contractDocs|labSettings|verifyResult|patientImport|contactPanel|systemUpdate|website|appointments|medicalRecords|twoFactor)\.[A-Za-z0-9_.]+)['`]/g
+const KEY = /['`]((?:app|nav|common|table|auth|password|profile|person|avatar|validation|errors|errorPage|realtime|export|enums|weekdays|weekdaysShort|dashboard|reports|patients|visits|staff|doctor|doctors|departments|branches|services|queues|payments|receipt|registrar|checkout|doctorCabinet|kiosk|display|voice|loginHistory|audit|settings|toast|contracts|verify|roles|permissions|dayClose|orgContracts|guaranteeLetters|labResults|reagents|labControl|laboratory|equipment|feedback|packages|contractDocs|labSettings|verifyResult|patientImport|contactPanel|systemUpdate|website|appointments|medicalRecords|twoFactor|staffBot)\.[A-Za-z0-9_.]+)['`]/g
 for (const f of files(join(root, 'app'))) {
   for (const m of readFileSync(f, 'utf8').matchAll(KEY)) used.add(m[1])
 }

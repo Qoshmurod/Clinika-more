@@ -46,8 +46,10 @@ x-backend-env: &backend-env
   SEED_KIOSK_LOGIN: ${SEED_KIOSK_LOGIN:-panel01}
   SEED_KIOSK_PASSWORD: ${SEED_KIOSK_PASSWORD:-}
   SEED_DEMO_DATA: ${SEED_DEMO_DATA:-true}
-  # Lab results Telegram bot (@BotFather token); empty = the bot is off
+  # Patient Telegram bot (@BotFather token); empty = the bot is off
   TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+  # Bot for employees: queue, reports, critical results (a second @BotFather token); empty = off
+  STAFF_BOT_TOKEN: ${STAFF_BOT_TOKEN:-}
   # SMS through Eskiz (docs/sms.md); empty = off
   ESKIZ_EMAIL: ${ESKIZ_EMAIL:-}
   ESKIZ_PASSWORD: ${ESKIZ_PASSWORD:-}

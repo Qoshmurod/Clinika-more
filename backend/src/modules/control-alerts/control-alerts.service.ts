@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { TelegramNotifier } from '../../common/notifications/telegram-notifier';
+import { TelegramNotifier } from '../../common/alert-bot/telegram-notifier';
 import { AuthUser } from '../../common/types/auth.types';
 import { formatDateTime } from '../../common/utils/time.util';
 import { SettingsService } from '../settings/settings.service';

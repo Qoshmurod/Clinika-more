@@ -917,10 +917,12 @@
     "stampHint": "PNG (shaffof fon) tavsiya etiladi. Shartnoma PDF va tekshirish sahifasida chiqadi.",
     "contractTerms": "Shartnomaning umumiy shartlari",
     "contractTermsHint": "Har bir band yangi qatordan yoziladi. Namuna matnni klinika yuristi tasdiqlagan matn bilan almashtiring.",
-    "telegramBot": "Telegram bot (tahlil natijalari)",
+    "telegramBot": "Telegram botlar",
+    "patientBot": "Bemorlar boti",
+    "staffBot": "Xodimlar boti",
     "telegramBotRunning": "{username} ishlayapti",
     "telegramBotConnecting": "Telegramga ulanmoqda…",
-    "telegramBotOff": "O‘chirilgan: serverda TELEGRAM_BOT_TOKEN sozlanmagan",
+    "telegramBotOff": "O‘chirilgan: serverda {variable} sozlanmagan",
     "telegramSearch": "Ism-familiya va tug‘ilgan yil bo‘yicha qidiruv",
     "telegramSearchHint": "Bemor familiya, ism va tug‘ilgan yilini yozadi, lekin natija faqat klinikada yozilgan telefon raqami Telegram orqali yuborilgan raqam bilan bir xil bo‘lsa ochiladi. Raqamni oddiy yozish qabul qilinmaydi. Har bir qidiruv bilan kirish audit logga yoziladi. O‘chirilsa, faqat «Raqamni yuborish» ishlaydi."
   },
@@ -1482,7 +1484,9 @@
   },
   "receiptValidity": {
     "setting": "Chek amal qilish muddati (kun)",
-    "settingHint": "To‘lab kelmagan bemor shu muddat ichida bugungi navbatga o‘tkaziladi"
+    "settingHint": "To‘lab kelmagan bemor shu muddat ichida bugungi navbatga o‘tkaziladi",
+    "button": "Chek muddati",
+    "saved": "Saqlandi"
   },
   "labResults": {
     "title": "Tahlil natijalari",
@@ -2286,6 +2290,8 @@
     "qc": {
       "material": "Nazorat materiali",
       "newMaterial": "Nazorat materiali qo‘shish",
+      "editMaterial": "Nazorat materialini tahrirlash",
+      "activeHint": "Seriya tugagan bo‘lsa o‘chiring: natijalari saqlanadi, yangi qiymat kiritilmaydi",
       "empty": "Nazorat materiali yo‘q",
       "emptyHint": "Analizator uchun nazorat materialini (daraja, o‘rtacha qiymat va SD) qo‘shing",
       "target": "Maqsad: {mean} ± {sd} {unit}",
@@ -3009,6 +3015,18 @@
     "resetTitle": "{name}: ikki bosqichli kirish bekor qilinsinmi?",
     "resetHint": "Telefon yo‘qolganda kerak. Xodim barcha qurilmalarda tizimdan chiqariladi va faqat parol bilan kiradi. Avval bu so‘rov aynan shu xodimdan ekaniga ishonch hosil qiling. Telefon o‘g‘irlangan bo‘lsa, parolni ham tiklang.",
     "resetDone": "Bekor qilindi, xodimning barcha seanslari yopildi"
+  },
+  "staffBot": {
+    "title": "Xodimlar uchun Telegram bot",
+    "hint": "Navbatingiz, yozilganlar, bugungi hisobot va kritik natijalar haqida xabar telefoningizda. Bemorlarning ismi va natijalari botga yuborilmaydi.",
+    "connect": "Telegram botni ulash",
+    "openHint": "Havola 10 daqiqa amal qiladi va bir marta ishlaydi. Telegramda «Start» tugmasini bosing, keyin shu sahifaga qayting.",
+    "open": "Telegramda ochish",
+    "check": "Tekshirish",
+    "linked": "{account} ulangan, {date}",
+    "disconnect": "Uzish",
+    "disconnectTitle": "Telegram bot uzilsinmi?",
+    "disconnected": "Telegram bot uzildi"
   },
   "disposals": {
     "hint": "Zararsizlantirilgan namuna va kulturalar: nima, qanday usulda, qachon va kim tomonidan. Yozuv o‘chirilmaydi, xato bo‘lsa sababi bilan bekor qilinadi.",

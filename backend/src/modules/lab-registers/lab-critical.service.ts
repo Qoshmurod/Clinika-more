@@ -19,6 +19,7 @@ import { SettingsService } from '../settings/settings.service';
 import { CriticalItem, criticalState, CriticalState, criticalText, hasNewCritical } from './domain/critical';
 import { AcknowledgeDto, CriticalQueryDto, InformedDto } from './dto/lab-registers.dto';
 import { CriticalEventKind, LabCriticalAlert, LabCriticalEvent } from './entities/lab-critical.entity';
+import { LabCriticalEvents } from './lab-critical.events';
 import { EXPORT_LIMIT } from './lab-findings.service';
 
 type UserRef = { id: string; firstName: string; lastName: string } | null;
@@ -51,7 +52,7 @@ const STATE_SQL = `CASE WHEN a.withdrawn_at IS NOT NULL THEN 'WITHDRAWN'
 const STATE_LABEL: Record<CriticalState, string> = { OPEN: 'Qabul qilinmagan', ACKNOWLEDGED: 'Qabul qilingan', WITHDRAWN: 'Bekor qilingan' };
 
 /** Laboratory staff see every alert; a doctor only those of their own queue. */
-const seesAll = (user: AuthUser): boolean => hasAnyPermission(user, ['LAB_CRITICAL_ACKNOWLEDGE', 'LAB_REPORTS_ENTER', 'LAB_REPORTS_APPROVE']);
+export const seesAll = (user: AuthUser): boolean => hasAnyPermission(user, ['LAB_CRITICAL_ACKNOWLEDGE', 'LAB_REPORTS_ENTER', 'LAB_REPORTS_APPROVE']);
 
 /**
  * Critical results: raised the moment a value beyond the laboratory's own critical limit is saved, told to the
@@ -70,6 +71,7 @@ export class LabCriticalService {
     private readonly settings: SettingsService,
     private readonly realtime: RealtimeService,
     private readonly telegram: ControlAlertsService,
+    private readonly events: LabCriticalEvents,
   ) {
     this.appUrl = config.getOrThrow<AppConfig>('app').publicAppUrl.replace(/\/+$/, '');
   }
@@ -114,8 +116,10 @@ export class LabCriticalService {
     this.realtime.labCritical({ id: alertId, raised }, alert.labReport?.queueTicket?.doctorId ?? null);
     if (!raised || !(await this.settings.getAll()).criticalResultTelegram) return;
     // the chat is outside the clinic's system: no name, test or value, only where to look
+    const reference = alert.labReport?.queueTicket?.ticketNumber ?? alert.patient?.patientCode ?? '—';
+    this.events.emitRaised({ branchId: alert.branchId, doctorId: alert.labReport?.queueTicket?.doctorId ?? null, reference });
     const facts = [
-      { label: 'Raqami', value: alert.labReport?.queueTicket?.ticketNumber ?? alert.patient?.patientCode },
+      { label: 'Raqami', value: reference },
       { label: 'Ochish', value: `${this.appUrl}/admin/laboratory?tab=critical` },
     ];
     if (await this.telegram.send('CRITICAL_RESULT', facts, null, true)) await this.addEvent(this.dataSource.manager, alertId, { kind: 'TELEGRAM' }, null);

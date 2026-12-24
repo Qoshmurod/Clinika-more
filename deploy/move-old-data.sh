@@ -110,6 +110,6 @@ echo "Restored. Running the migrations and the check..."
 
 # Only the database name differs from the application's settings; the bots stay off
 compose run --rm --no-deps -T --entrypoint node \
-  -e DATABASE_NAME="$NAME" -e TELEGRAM_BOT_TOKEN= -e SECURITY_TELEGRAM_BOT_TOKEN= \
+  -e DATABASE_NAME="$NAME" -e TELEGRAM_BOT_TOKEN= -e STAFF_BOT_TOKEN= -e SECURITY_TELEGRAM_BOT_TOKEN= \
   backend dist/database/old-data/upgrade.js < /dev/null | tee -a "$REPORT"
 echo "Report: $REPORT"

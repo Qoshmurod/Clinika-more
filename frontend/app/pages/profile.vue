@@ -105,6 +105,7 @@ async function save() {
             <PasswordChangeForm />
           </UCard>
           <TwoFactorCard />
+          <StaffBotCard />
         </div>
         <LoginHistoryTable v-else path="/profile/login-history" />
       </div>

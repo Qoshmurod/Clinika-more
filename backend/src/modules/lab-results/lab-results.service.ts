@@ -15,7 +15,7 @@ import { Patient } from '../patients/entities/patient.entity';
 import { QueueTicketService } from '../queues/entities/queue-ticket-service.entity';
 import { QueueTicket } from '../queues/entities/queue-ticket.entity';
 import { SettingsService } from '../settings/settings.service';
-import { TelegramChat } from '../telegram-bot/entities/telegram-chat.entity';
+import { TelegramChat } from '../patient-bot/entities/telegram-chat.entity';
 import { canDeleteResult, canUploadResult, RESULT_FILE_KINDS, resultTitle } from './domain/lab-result-rules';
 import { UploadLabResultDto } from './dto/lab-result.dto';
 import { LabResultDelivery } from './entities/lab-result-delivery.entity';

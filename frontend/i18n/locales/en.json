@@ -917,10 +917,12 @@
     "stampHint": "PNG with a transparent background is recommended. It appears on the contract PDF and the verification page.",
     "contractTerms": "General contract terms",
     "contractTermsHint": "Write each clause on a new line. Replace the sample text with the text approved by the clinic's legal counsel.",
-    "telegramBot": "Telegram bot (lab results)",
+    "telegramBot": "Telegram bots",
+    "patientBot": "Patient bot",
+    "staffBot": "Staff bot",
     "telegramBotRunning": "{username} is running",
     "telegramBotConnecting": "Connecting to Telegram…",
-    "telegramBotOff": "Off: TELEGRAM_BOT_TOKEN is not set on the server",
+    "telegramBotOff": "Off: {variable} is not set on the server",
     "telegramSearch": "Search by last name, first name and birth year",
     "telegramSearchHint": "The patient types last name, first name and birth year, but a result opens only when the phone number in the clinic matches the number shared through Telegram. A typed number is not accepted. Every access through search is written to the audit log. Turned off: only “Share my number” works."
   },
@@ -1482,7 +1484,9 @@
   },
   "receiptValidity": {
     "setting": "Receipt validity (days)",
-    "settingHint": "A patient who paid but did not come can be moved to today’s queue within this period"
+    "settingHint": "A patient who paid but did not come can be moved to today’s queue within this period",
+    "button": "Receipt validity",
+    "saved": "Saved"
   },
   "labResults": {
     "title": "Lab results",
@@ -2286,6 +2290,8 @@
     "qc": {
       "material": "Control material",
       "newMaterial": "Add a control material",
+      "editMaterial": "Edit control material",
+      "activeHint": "Switch off when the lot is finished: its results stay, no new values are entered",
       "empty": "No control materials",
       "emptyHint": "Add an analyzer's control material (level, mean and SD)",
       "target": "Target: {mean} ± {sd} {unit}",
@@ -3009,6 +3015,18 @@
     "resetTitle": "{name}: reset two-step sign-in?",
     "resetHint": "For a lost phone. The person is signed out on every device and signs in with the password only. First make sure the request really comes from them. If the phone was stolen, reset the password too.",
     "resetDone": "Reset; all sessions of the person have ended"
+  },
+  "staffBot": {
+    "title": "Telegram bot for staff",
+    "hint": "Your queue, bookings, today’s report and critical results on your phone. Patient names and results are never sent to the bot.",
+    "connect": "Connect the Telegram bot",
+    "openHint": "The link works once, for 10 minutes. Press Start in Telegram, then come back to this page.",
+    "open": "Open in Telegram",
+    "check": "Check",
+    "linked": "{account} connected, {date}",
+    "disconnect": "Disconnect",
+    "disconnectTitle": "Disconnect the Telegram bot?",
+    "disconnected": "Telegram bot disconnected"
   },
   "disposals": {
     "hint": "Samples and cultures made harmless: what, how, when and by whom. Entries are never deleted; a mistake is cancelled with a reason.",

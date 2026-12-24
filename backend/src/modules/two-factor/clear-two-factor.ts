@@ -1,4 +1,5 @@
 import { EntityManager } from 'typeorm';
+import { dropStaffLink } from '../staff-bot/drop-staff-link';
 
 /** Ends every session at once: refresh tokens are revoked and access tokens issued so far stop working. */
 export async function endSessions(manager: EntityManager, userId: string): Promise<void> {
@@ -8,6 +9,7 @@ export async function endSessions(manager: EntityManager, userId: string): Promi
     [userId, new Date()],
   );
   await manager.query('UPDATE refresh_tokens SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL', [userId]);
+  await dropStaffLink(manager, userId);
 }
 
 /** Disconnects the authenticator app and drops the recovery codes. */

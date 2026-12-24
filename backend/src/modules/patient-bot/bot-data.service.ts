@@ -8,7 +8,7 @@ import { LabResultDelivery } from '../lab-results/entities/lab-result-delivery.e
 import { LabResult } from '../lab-results/entities/lab-result.entity';
 import { Patient } from '../patients/entities/patient.entity';
 import { LabResultsService } from '../lab-results/lab-results.service';
-import { TelegramNotifier } from '../../common/notifications/telegram-notifier';
+import { TelegramNotifier } from '../../common/alert-bot/telegram-notifier';
 import { canonicalPhone, phoneTail, samePhone } from '../../common/utils/phone.util';
 import { matchByName } from './domain/search-query';
 import { BotLang, TelegramChat } from './entities/telegram-chat.entity';

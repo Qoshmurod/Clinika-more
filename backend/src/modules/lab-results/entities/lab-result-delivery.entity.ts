@@ -1,5 +1,5 @@
 import { Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
-import { TelegramChat } from '../../telegram-bot/entities/telegram-chat.entity';
+import { TelegramChat } from '../../patient-bot/entities/telegram-chat.entity';
 import { LabResult } from './lab-result.entity';
 
 /** One result sent to one Telegram chat — the unique pair keeps a result from being sent to a chat twice. */

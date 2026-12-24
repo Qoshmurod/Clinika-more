@@ -67,6 +67,8 @@ export const envValidationSchema = Joi.object({
   TWO_FACTOR_ENCRYPTION_KEY: Joi.string().min(32).pattern(PLACEHOLDER, { invert: true, name: 'not a placeholder' }).allow('').default(''),
   // Format checked by the bot itself: a mistyped token turns the bot off, never the whole API.
   TELEGRAM_BOT_TOKEN: Joi.string().allow('').default(''),
+  // Bot for employees (own token, not the patient bot's)
+  STAFF_BOT_TOKEN: Joi.string().allow('').default(''),
   // SMS through Eskiz: empty = off. Test mode is the default, so patients get messages only after a deliberate change.
   ESKIZ_URL: Joi.string().uri({ scheme: ['https', 'http'] }).allow('').default(''),
   ESKIZ_EMAIL: Joi.string().allow('').default(''),

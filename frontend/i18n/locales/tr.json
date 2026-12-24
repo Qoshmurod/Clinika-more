@@ -917,10 +917,12 @@
     "stampHint": "Şeffaf arka planlı PNG önerilir. Sözleşme PDF'inde ve doğrulama sayfasında görünür.",
     "contractTerms": "Sözleşmenin genel şartları",
     "contractTermsHint": "Her madde yeni satıra yazılır. Örnek metni kliniğin hukuk müşavirinin onayladığı metinle değiştirin.",
-    "telegramBot": "Telegram botu (tahlil sonuçları)",
+    "telegramBot": "Telegram botları",
+    "patientBot": "Hasta botu",
+    "staffBot": "Personel botu",
     "telegramBotRunning": "{username} çalışıyor",
     "telegramBotConnecting": "Telegram’a bağlanıyor…",
-    "telegramBotOff": "Kapalı: sunucuda TELEGRAM_BOT_TOKEN ayarlanmadı",
+    "telegramBotOff": "Kapalı: sunucuda {variable} ayarlanmadı",
     "telegramSearch": "Soyad, ad ve doğum yılıyla arama",
     "telegramSearchHint": "Hasta soyadını, adını ve doğum yılını yazar, ancak sonuç yalnızca klinikteki telefon numarası Telegram üzerinden gönderilen numarayla aynıysa açılır. Elle yazılan numara kabul edilmez. Arama yoluyla her erişim denetim kaydına yazılır. Kapatılırsa yalnızca «Numarayı gönder» çalışır."
   },
@@ -1482,7 +1484,9 @@
   },
   "receiptValidity": {
     "setting": "Fiş geçerlilik süresi (gün)",
-    "settingHint": "Ödeme yapıp gelmeyen hasta bu süre içinde bugünkü sıraya aktarılabilir"
+    "settingHint": "Ödeme yapıp gelmeyen hasta bu süre içinde bugünkü sıraya aktarılabilir",
+    "button": "Fiş geçerliliği",
+    "saved": "Kaydedildi"
   },
   "labResults": {
     "title": "Tahlil sonuçları",
@@ -2286,6 +2290,8 @@
     "qc": {
       "material": "Kontrol materyali",
       "newMaterial": "Kontrol materyali ekle",
+      "editMaterial": "Kontrol materyalini düzenle",
+      "activeHint": "Seri bittiğinde kapatın: sonuçlar kalır, yeni değer girilmez",
       "empty": "Kontrol materyali yok",
       "emptyHint": "Analizörün kontrol materyalini ekleyin (seviye, ortalama ve SD)",
       "target": "Hedef: {mean} ± {sd} {unit}",
@@ -3009,6 +3015,18 @@
     "resetTitle": "{name}: iki adımlı giriş sıfırlansın mı?",
     "resetHint": "Telefon kaybolduğunda gerekir. Çalışanın tüm cihazlardaki oturumu kapanır ve yalnızca parolayla girer. Önce isteğin gerçekten ondan geldiğinden emin olun. Telefon çalındıysa parolayı da sıfırlayın.",
     "resetDone": "Sıfırlandı, çalışanın tüm oturumları kapatıldı"
+  },
+  "staffBot": {
+    "title": "Personel için Telegram botu",
+    "hint": "Sıranız, randevular, bugünkü rapor ve kritik sonuçlar telefonunuzda. Hasta adları ve sonuçları bota gönderilmez.",
+    "connect": "Telegram botunu bağla",
+    "openHint": "Bağlantı 10 dakika geçerlidir ve bir kez çalışır. Telegram’da Start’a basın, sonra bu sayfaya dönün.",
+    "open": "Telegram’da aç",
+    "check": "Kontrol et",
+    "linked": "{account} bağlı, {date}",
+    "disconnect": "Bağlantıyı kes",
+    "disconnectTitle": "Telegram botunun bağlantısı kesilsin mi?",
+    "disconnected": "Telegram botunun bağlantısı kesildi"
   },
   "disposals": {
     "hint": "Zararsız hale getirilen numune ve kültürler: ne, nasıl, ne zaman ve kim tarafından. Kayıt silinmez, hatalıysa nedeniyle iptal edilir.",

@@ -13,7 +13,7 @@ import { runAsSystem } from '../../common/branch-scope/branch-scope';
 import { WS_NAMESPACE, WS_ROOMS } from '../../common/constants/app.constants';
 import { UserStatus } from '../../common/constants/enums';
 import { PERMISSION_CODES } from '../../common/permissions/permissions.catalog';
-import { TelegramNotifier } from '../../common/notifications/telegram-notifier';
+import { TelegramNotifier } from '../../common/alert-bot/telegram-notifier';
 import { JwtAccessPayload } from '../../common/types/auth.types';
 import { BranchDirectory } from '../branches/branch-directory.service';
 import { resolveUserAccess, USER_ACCESS_RELATIONS } from '../permissions/user-access';

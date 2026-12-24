@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { FormError } from '@nuxt/ui'
-import type { ContactPanel, SmsOverview, SystemSettings, TelegramBotStatus } from '~/types/api'
+import type { ContactPanel, SmsOverview, StaffBotView, SystemSettings, TelegramBotStatus } from '~/types/api'
 import { ApiError } from '~/utils/api-error'
 
 definePageMeta({ superAdmin: true, titleKey: 'nav.settings' })
@@ -19,6 +19,7 @@ const saving = ref(false)
 const error = ref<ApiError | null>(null)
 const form = ref<SystemSettings | null>(null)
 const bot = ref<TelegramBotStatus | null>(null)
+const staffBot = ref<StaffBotView | null>(null)
 const sms = ref<SmsOverview | null>(null)
 
 async function load() {
@@ -42,6 +43,7 @@ onMounted(load)
 // Secondary: the bot status line must never fail the page
 onMounted(async () => {
   bot.value = await api.get<TelegramBotStatus>('/telegram-bot/status', undefined, { toastError: false }).catch(() => null)
+  staffBot.value = await api.get<StaffBotView>('/staff-bot', undefined, { toastError: false }).catch(() => null)
   sms.value = await api.get<SmsOverview>('/sms/status', undefined, { toastError: false }).catch(() => null)
 })
 
@@ -156,17 +158,8 @@ async function testVoice() {
 
         <PageSection :title="t('settings.telegramBot')" icon="i-lucide-bot">
           <div class="space-y-4">
-            <div v-if="bot" class="flex items-center gap-2 text-sm">
-              <UIcon
-                :name="bot.running ? 'i-lucide-circle-check' : bot.enabled ? 'i-lucide-loader' : 'i-lucide-circle-off'"
-                :class="bot.running ? 'text-success' : 'text-muted'"
-                class="size-4 shrink-0"
-              />
-              <a v-if="bot.running && bot.username" :href="`https://t.me/${bot.username}`" target="_blank" rel="noopener" class="font-medium text-highlighted hover:text-primary">
-                {{ t('settings.telegramBotRunning', { username: `@${bot.username}` }) }}
-              </a>
-              <span v-else class="text-muted">{{ bot.enabled ? t('settings.telegramBotConnecting') : t('settings.telegramBotOff') }}</span>
-            </div>
+            <BotStatusLine v-if="bot" :title="t('settings.patientBot')" :bot="bot" variable="TELEGRAM_BOT_TOKEN" />
+            <BotStatusLine v-if="staffBot" :title="t('settings.staffBot')" :bot="staffBot" variable="STAFF_BOT_TOKEN" />
             <USwitch v-model="form.telegramSearchEnabled" :label="t('settings.telegramSearch')" :description="t('settings.telegramSearchHint')" />
             <UButton to="/admin/departments" color="neutral" variant="outline" icon="i-lucide-flask-conical" :label="t('departments.issuesResults')" />
           </div>

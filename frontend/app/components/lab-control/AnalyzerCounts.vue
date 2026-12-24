@@ -168,7 +168,7 @@ const userName = (u: { firstName: string; lastName: string } | null) => (u ? `${
               <UFormField :label="t('labControl.counts.repeatRuns')"><UInput v-model="form.repeatRuns" type="number" min="0" class="w-full" /></UFormField>
             </div>
             <UFormField :label="t('labControl.note')"><UTextarea v-model="form.note" :rows="2" :maxlength="500" class="w-full" /></UFormField>
-            <UButton block icon="i-lucide-save" :loading="saving" :label="t('common.save')" @click="save" />
+            <UButton block icon="i-lucide-save" :loading="saving" :label="t('common.save')" :disabled="num(form.readingEnd) === undefined || (needsStart && num(form.readingStart) === undefined)" @click="save" />
             <UAlert
               v-if="lastResult"
               :color="lastResult.flagged ? 'warning' : 'success'"

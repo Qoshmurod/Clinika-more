@@ -856,6 +856,18 @@ Audit `UPLOAD` / `DELETE` (module `lab-results`). After the upload commits, the 
 
 The bot itself talks to Telegram by long polling (no inbound endpoint). Patients: `/start` → language (uz / ru) → the bot asks for *last name + first name + birth year* (when `telegramSearchEnabled` is on — the main way): exact match, Latin / Cyrillic, two namesakes → asks for the patronymic; the patients found stay openable for 30 minutes. A result opens only when the patient's phone number in the clinic is the chat's own number shared through Telegram; a typed phone number is rejected. "Share my number" (only their **own** contact is accepted) → results of every patient registered with that phone, new ones pushed as they are uploaded. Typed searches are limited to 5 per 10 minutes and 20 per day per Telegram user; every such access written to the audit log as `BOT_ACCESS` (module `telegram-bot`).
 
+Two more buttons: "My queue" (today's tickets of the verified number, the room and how many people are ahead) and "Address and phone" (active branches). When a ticket is called, its patient's chats get a message.
+
+### 4.20b-1 Staff bot — `/staff-bot`
+
+| Method | Path | Access | Returns |
+|---|---|---|---|
+| GET | `/staff-bot` | any signed-in user | `{ enabled, running, username, link }` — `link`: the caller's own connection or `null` |
+| POST | `/staff-bot/link` | any signed-in user | One-time `https://t.me/...` link, valid for 10 minutes. 409 `STAFF_BOT_OFF` while the bot is not running |
+| DELETE | `/staff-bot/link` | any signed-in user | `{ ok: true }` |
+
+Sections follow the user's current permissions, checked on every request. The connection is dropped when the user's sessions are revoked. No patient name, phone or result is sent. Audit module: `staff-bot`. See [telegram-bots.md](telegram-bots.md).
+
 ### 4.20c Reagent stock — `/reagents`
 
 Reagents and other consumables with a running stock (`reagents`) and an append-only ledger (`reagent_movements`). The stock changes only through movements; a mistake is fixed by a new movement. Rights: `REAGENTS_VIEW` (read), `REAGENTS_STOCK` (record receipts and usage), `REAGENTS_MANAGE` (the list itself; also records movements). The Administrator preset role gets all three.

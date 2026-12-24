@@ -90,6 +90,16 @@ const TEXTS = {
     noticeCancelled: '✖️ Klinika qabulingizni bekor qildi. Ma’lumot uchun: {clinicPhone}',
     remindDay: '⏰ Eslatma: sizda qabul bor. Kelasizmi?',
     remindHours: '⏰ Qabulingizga oz vaqt qoldi.',
+    btnMyQueue: '🎫 Navbatim',
+    btnBranches: '🏥 Manzil va telefon',
+    queueEmpty: 'Bugun navbatingiz yo‘q. Navbat raqami registraturada to‘lovdan keyin beriladi.',
+    queueCard: '🎫 {number} · {department}\n🚪 {room}-xona\n{state}',
+    queueAhead: '⏳ Sizdan oldin {count} kishi bor',
+    queueNext: '⏳ Keyingi navbat sizniki',
+    queueCalledState: '🔔 Sizni chaqirishdi, xonaga kiring',
+    queueInProgress: '👨‍⚕️ Qabul davom etmoqda',
+    queueSkipped: '⚠️ Chaqirilganda kelmadingiz. Registraturaga murojaat qiling',
+    queueCalled: '🔔 Navbatingiz keldi!\n🎫 {number}\n🚪 {room}-xona',
   },
   ru: {
     chooseLanguage: 'Tilni tanlang / Выберите язык',
@@ -176,6 +186,16 @@ const TEXTS = {
     noticeCancelled: '✖️ Клиника отменила ваш приём. Справки: {clinicPhone}',
     remindDay: '⏰ Напоминание: у вас приём. Вы придёте?',
     remindHours: '⏰ Скоро ваш приём.',
+    btnMyQueue: '🎫 Моя очередь',
+    btnBranches: '🏥 Адрес и телефон',
+    queueEmpty: 'Сегодня у вас нет очереди. Номер выдают в регистратуре после оплаты.',
+    queueCard: '🎫 {number} · {department}\n🚪 Кабинет {room}\n{state}',
+    queueAhead: '⏳ Перед вами: {count}',
+    queueNext: '⏳ Вы следующий',
+    queueCalledState: '🔔 Вас вызвали, проходите в кабинет',
+    queueInProgress: '👨‍⚕️ Приём идёт',
+    queueSkipped: '⚠️ Вы не подошли по вызову. Обратитесь в регистратуру',
+    queueCalled: '🔔 Подошла ваша очередь!\n🎫 {number}\n🚪 Кабинет {room}',
   },
 } as const;
 
@@ -188,7 +208,7 @@ export const botText = (lang: BotLang | null, key: BotTextKey, params?: Record<s
 };
 
 /** Which menu button a text is, in either language (null: not a button). */
-export const buttonOf = (text: string): 'myResults' | 'search' | 'language' | 'logout' | 'book' | 'myBookings' | null => {
+export const buttonOf = (text: string): 'myResults' | 'search' | 'language' | 'logout' | 'book' | 'myBookings' | 'myQueue' | 'branches' | null => {
   for (const lang of BOT_LANGS) {
     const t = TEXTS[lang];
     if (text === t.btnMyResults) return 'myResults';
@@ -197,6 +217,8 @@ export const buttonOf = (text: string): 'myResults' | 'search' | 'language' | 'l
     if (text === t.btnLogout) return 'logout';
     if (text === t.btnBook) return 'book';
     if (text === t.btnMyBookings) return 'myBookings';
+    if (text === t.btnMyQueue) return 'myQueue';
+    if (text === t.btnBranches) return 'branches';
   }
   return null;
 };

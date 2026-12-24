@@ -5,6 +5,7 @@ Menyuda faqat sizga ruxsat berilgan bo‘limlar ko‘rinadi. Kerakli bo‘lim yo
 
 - Yuqorida yashil **Jonli** yozuvi: ekran o‘zi yangilanadi. U o‘chsa, internetni tekshiring va sahifani yangilang (F5).
 - **Ikki bosqichli kirish:** ismingiz → **Profil → Xavfsizlik → Ilovani ulash**. Telefondagi Google Authenticator yoki Microsoft Authenticator bilan QR-kodni skanerlang va 6 xonali kodni yozing. Keyin kirishda paroldan so‘ng shu ilova kodi so‘raladi.
+- **Telegram bot:** **Profil → Xavfsizlik → Telegram botni ulash → Telegramda ochish**, keyin Telegramda **Start** ni bosing. Botda navbatingiz, yozilganlar, bugungi hisobot, laboratoriya va kam qolgan reagentlar ko‘rinadi (ruxsatingizga qarab). Bemor ismi va natijasi botga yuborilmaydi. Telefon yo‘qolsa, shu sahifada botni uzing.
 - **Tiklash kodlarini** chop eting yoki telefondan tashqarida saqlang: telefon yo‘qolsa, shular bilan kirasiz, har biri bir marta ishlaydi.
 - Til va tungi ko‘rinish yuqori o‘ng burchakda almashtiriladi.
 - Kompyuterdan ketayotganda chap pastdagi ismingiz orqali **chiqing**. Boshqa odamning logini bilan ishlamang: har bir amal ism bilan yozib boriladi.

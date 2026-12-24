@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Subject, Subscription } from 'rxjs';
-import type { BotLang } from '../telegram-bot/entities/telegram-chat.entity';
+import type { BotLang } from '../patient-bot/entities/telegram-chat.entity';
 
 /** What is needed to take a deleted result back from the chats it was sent to. */
 export interface RetractedResult {

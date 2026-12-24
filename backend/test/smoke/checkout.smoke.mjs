@@ -1,5 +1,5 @@
 // Regression for the checkout / payment flows that this feature refactors.
-import { createPatient, expect, expectStatus, pickServices, registrar, runScenarios, superAdmin } from './lib.mjs';
+import { createPatient, expect, expectStatus, pickServices, registrar, runScenarios, sql, superAdmin } from './lib.mjs';
 
 const ctx = {};
 
@@ -46,6 +46,15 @@ await runScenarios(
     ['admin partial refund keeps PAID', async () => {
       const res = expectStatus(await ctx.admin.post(`/payments/${ctx.payment.id}/refund`, { amount: 1000, reason: 'smoke test' }), 200, 'refund');
       expect(res.data.refundedAmount === 1000 && res.data.status === 'PAID', 'refund applied', res.data);
+    }],
+    ["a ticket left from yesterday joins the end of today's queue", async () => {
+      const body = { ...ctx.body, idempotencyKey: crypto.randomUUID() };
+      const old = expectStatus(await ctx.reg.post('/registrations', body), 201, 'checkout').data.tickets[0];
+      await sql(`UPDATE queue_tickets SET queue_date = queue_date - 1, ticket_number = 'YD-' || sequence, created_at = created_at - interval '1 day' WHERE id = $1`, [old.id]);
+      const before = Date.now();
+      const moved = expectStatus(await ctx.reg.post(`/queues/${old.id}/move-to-today`), 200, 'move').data;
+      expect(moved.ticketNumber !== old.ticketNumber && moved.status === 'WAITING', 'a new number of today', moved);
+      expect(new Date(moved.createdAt).getTime() >= before - 60_000, 'the wait is counted from now, not from yesterday', moved.createdAt);
     }],
   ],
   ctx,

@@ -1292,6 +1292,9 @@ export interface PendingResults {
   items: PendingResultTicket[]
 }
 
+export interface StaffBotView extends TelegramBotStatus {
+  link: { username: string | null; linkedAt: string; notify: boolean } | null
+}
 export interface TelegramBotStatus {
   enabled: boolean
   running: boolean

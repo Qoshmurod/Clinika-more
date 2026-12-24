@@ -22,6 +22,7 @@ import { RealtimeService } from '../realtime/realtime.service';
 import { CustomRole } from '../roles/entities/role.entity';
 import { assertDepartmentsExist } from '../../common/permissions/payment-scope';
 import { assertCanManageUser, hiddenFrom, resolveStaffBranch, withVisibleLastLogin } from './domain/staff-rules';
+import { dropStaffLink } from '../staff-bot/drop-staff-link';
 import { UserTwoFactor } from '../two-factor/entities/two-factor.entities';
 import { TwoFactorService } from '../two-factor/two-factor.service';
 import { CreateUserDto, UpdateProfileDto, UpdateUserDto, UserQueryDto } from './dto/user.dto';
@@ -390,5 +391,6 @@ export class UsersService {
 
   private async revokeSessions(userId: string): Promise<void> {
     await this.dataSource.getRepository(RefreshToken).update({ userId, revokedAt: IsNull() }, { revokedAt: new Date() });
+    await dropStaffLink(this.dataSource.manager, userId);
   }
 }
